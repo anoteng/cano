@@ -1,0 +1,109 @@
+package no.noteng.cano.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/* All rows carry a UUID, updatedAt and a soft-delete flag, so an optional sync server
+ * can be added later without changing the model. Content from the AI ("shared") is kept
+ * apart from the user's own fields (status, note, plans). */
+
+enum class TripStatus { PLANNING, ACTIVE, ARCHIVED }
+enum class TripKind { HOLIDAY, LOCAL }
+enum class ItemStatus { NONE, WANT, MAYBE, NO, DONE }
+
+@Entity(tableName = "trips")
+data class TripEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val destination: String? = null,
+    val kind: TripKind = TripKind.HOLIDAY,
+    val language: String? = null,
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val summary: String? = null,
+    /** JSON of the trip block from the last import (bases, criteria, notes, sources). */
+    val metaJson: String? = null,
+    val activeBaseId: String? = null,
+    val status: TripStatus = TripStatus.PLANNING,
+    val pinned: Boolean = false,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Entity(
+    tableName = "items",
+    foreignKeys = [ForeignKey(
+        entity = TripEntity::class, parentColumns = ["id"], childColumns = ["tripId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("tripId"), Index(value = ["tripId", "sourceId"], unique = true)],
+)
+data class ItemEntity(
+    @PrimaryKey val id: String,
+    val tripId: String,
+    /** The id from the import format (slug); used to merge re-imports. */
+    val sourceId: String,
+    val title: String,
+    val subtitle: String? = null,
+    val category: String = "other",
+    val region: String? = null,
+    val rank: Int? = null,
+    val summary: String? = null,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    /** Full ItemDto as JSON: description, facts, tips, links and so on. */
+    val dataJson: String,
+    // User fields: never overwritten by an import.
+    val status: ItemStatus = ItemStatus.NONE,
+    val userNote: String? = null,
+    val userRating: Int? = null,
+    /** Set when the user moved the pin; imports then keep the user's coordinates. */
+    val locationEdited: Boolean = false,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Entity(
+    tableName = "day_plans",
+    foreignKeys = [ForeignKey(
+        entity = TripEntity::class, parentColumns = ["id"], childColumns = ["tripId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("tripId")],
+)
+data class DayPlanEntity(
+    @PrimaryKey val id: String,
+    val tripId: String,
+    /** Id from the import format, for suggested plans. */
+    val sourceId: String? = null,
+    val title: String,
+    /** ISO date when the plan is placed on a day; null for suggestions not yet used. */
+    val date: String? = null,
+    val suggested: Boolean = false,
+    val weekday: String? = null,
+    val drive: String? = null,
+    val walking: String? = null,
+    val note: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+@Entity(
+    tableName = "day_plan_items",
+    primaryKeys = ["planId", "itemId"],
+    foreignKeys = [
+        ForeignKey(entity = DayPlanEntity::class, parentColumns = ["id"], childColumns = ["planId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = ItemEntity::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("itemId")],
+)
+data class DayPlanItemEntity(
+    val planId: String,
+    val itemId: String,
+    val position: Int,
+)

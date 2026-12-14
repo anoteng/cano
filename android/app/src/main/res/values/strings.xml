@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cano</string>
+
+    <!-- Trips -->
+    <string name="trips_title">Trips</string>
+    <string name="trip_counts">%1$d places · %2$d want · %3$d done</string>
+    <string name="archive_count">Archive (%1$d)</string>
+    <string name="pin">Pin as current trip</string>
+    <string name="unpin">Unpin</string>
+    <string name="archive">Archive</string>
+    <string name="restore">Restore</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_trip_title">Delete trip?</string>
+    <string name="delete_trip_text">The trip, your ticks, notes and day plans will be removed from this phone.</string>
+    <string name="empty_title">No trips yet</string>
+    <string name="empty_text">Give the AI instructions to your AI (Claude, ChatGPT, …) together with what you want: where you are going, who is coming and what you like. Then share or paste its answer into Cano.</string>
+    <string name="copy_instructions">Copy AI instructions</string>
+    <string name="share_instructions">Share AI instructions</string>
+    <string name="instructions_copied">AI instructions copied</string>
+
+    <!-- Trip -->
+    <string name="tab_list">Places</string>
+    <string name="tab_days">Days</string>
+    <string name="tab_info">Info</string>
+    <string name="filter_all">All</string>
+    <string name="sort_distance">Nearest the base</string>
+    <string name="no_day_plans">No day plans yet.</string>
+    <string name="suggested">Suggested</string>
+    <string name="bases">Where you stay</string>
+    <string name="criteria">Personal checks</string>
+    <string name="notes">Good to know</string>
+    <string name="sources">Sources</string>
+
+    <!-- Item -->
+    <string name="navigate">Navigate</string>
+    <string name="show_on_map">Map</string>
+    <string name="location_approximate">The position is approximate.</string>
+    <string name="booking_required">Booking required</string>
+    <string name="closed_on">closed %1$s</string>
+    <string name="by_car">car: %1$s</string>
+    <string name="public_transport">public transport: %1$s</string>
+    <string name="alternative">Alternative: %1$s</string>
+    <string name="facts">Facts</string>
+    <string name="tips">Tips</string>
+    <string name="reviews">Reviews</string>
+    <string name="links">Links</string>
+    <string name="related">Combine with</string>
+    <string name="source">source</string>
+    <string name="my_note">My note</string>
+    <string name="save">Save</string>
+
+    <!-- Status -->
+    <string name="status_none">Unmarked</string>
+    <string name="status_want">Want</string>
+    <string name="status_maybe">Maybe</string>
+    <string name="status_no">Not interested</string>
+    <string name="status_done">Done</string>
+
+    <!-- Confidence -->
+    <string name="conf_certain">Checked</string>
+    <string name="conf_probable">Probable</string>
+    <string name="conf_guess">Guess</string>
+
+    <!-- Import -->
+    <string name="import_action">Import</string>
+    <string name="import_title">Import suggestions</string>
+    <string name="import_help">Paste the AI\'s answer, open a .json file, or share the answer from the AI app straight to Cano.</string>
+    <string name="paste">Paste</string>
+    <string name="open_file">Open file</string>
+    <string name="import_text_label">AI answer</string>
+    <string name="check">Check</string>
+    <string name="import_counts">%1$d places, %2$d day plans</string>
+    <string name="warnings">Warnings</string>
+    <string name="import_into">Import into</string>
+    <string name="new_trip">New trip</string>
+    <string name="merge_note">New places are added and existing ones updated. Your ticks, notes and day plans are kept.</string>
+
+    <!-- Categories -->
+    <string name="cat_nature">Nature</string>
+    <string name="cat_hike">Hike</string>
+    <string name="cat_beach">Beach</string>
+    <string name="cat_swim">Swimming</string>
+    <string name="cat_water_activity">Water activity</string>
+    <string name="cat_viewpoint">Viewpoint</string>
+    <string name="cat_town">Town</string>
+    <string name="cat_culture">Culture</string>
+    <string name="cat_museum">Museum</string>
+    <string name="cat_food">Food</string>
+    <string name="cat_drink">Drinks</string>
+    <string name="cat_market">Market</string>
+    <string name="cat_shopping">Shopping</string>
+    <string name="cat_nightlife">Nightlife</string>
+    <string name="cat_family">Family</string>
+    <string name="cat_tour">Tour</string>
+    <string name="cat_day_trip">Day trip</string>
+    <string name="cat_event">Event</string>
+    <string name="cat_other">Other</string>
+</resources>

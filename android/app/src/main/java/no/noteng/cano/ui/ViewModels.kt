@@ -1,0 +1,117 @@
+package no.noteng.cano.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import no.noteng.cano.data.DayPlanEntity
+import no.noteng.cano.data.ImportSummary
+import no.noteng.cano.data.ItemCount
+import no.noteng.cano.data.ItemEntity
+import no.noteng.cano.data.ItemStatus
+import no.noteng.cano.data.Repository
+import no.noteng.cano.data.TripEntity
+import no.noteng.cano.data.TripStatus
+import no.noteng.cano.format.FormatParser
+import no.noteng.cano.format.ItemDto
+import no.noteng.cano.format.ParseResult
+import no.noteng.cano.format.TripDto
+
+private fun <T> ViewModel.state(flow: kotlinx.coroutines.flow.Flow<T>, initial: T): StateFlow<T> =
+    flow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
+
+data class TripRow(val trip: TripEntity, val count: ItemCount?)
+
+class TripsViewModel(private val repo: Repository) : ViewModel() {
+    val trips: StateFlow<List<TripRow>?> = state(
+        combine(repo.trips(), repo.itemCounts()) { trips, counts ->
+            val byTrip = counts.associateBy { it.tripId }
+            trips.map { TripRow(it, byTrip[it.id]) }
+        },
+        null,
+    )
+
+    fun setPinned(id: String, pinned: Boolean) = viewModelScope.launch { repo.setPinned(id, pinned) }
+    fun setStatus(id: String, status: TripStatus) = viewModelScope.launch { repo.setTripStatus(id, status) }
+    fun delete(id: String) = viewModelScope.launch { repo.deleteTrip(id) }
+}
+
+data class DayPlanView(val plan: DayPlanEntity, val items: List<ItemEntity>)
+
+class TripViewModel(private val repo: Repository, val tripId: String) : ViewModel() {
+    val trip: StateFlow<TripEntity?> = state(repo.trip(tripId), null)
+    val meta: StateFlow<TripDto?> = state(repo.trip(tripId).map { t -> t?.let { repo.tripMeta(it) } }, null)
+    val items: StateFlow<List<ItemEntity>?> = state(repo.items(tripId), null)
+    val dayPlans: StateFlow<List<DayPlanView>> = state(
+        combine(repo.dayPlans(tripId), repo.dayPlanLinks(tripId), repo.items(tripId)) { plans, links, items ->
+            val byId = items.associateBy { it.id }
+            plans.map { p ->
+                DayPlanView(p, links.filter { it.planId == p.id }.sortedBy { it.position }.mapNotNull { byId[it.itemId] })
+            }
+        },
+        emptyList(),
+    )
+
+    val statusFilter = MutableStateFlow<ItemStatus?>(null)
+    val categoryFilter = MutableStateFlow<String?>(null)
+    val sortByDistance = MutableStateFlow(false)
+
+    fun setItemStatus(id: String, status: ItemStatus) = viewModelScope.launch { repo.setItemStatus(id, status) }
+}
+
+class ItemViewModel(private val repo: Repository, itemId: String) : ViewModel() {
+    val item: StateFlow<ItemEntity?> = state(repo.item(itemId), null)
+    val data: StateFlow<ItemDto?> = state(repo.item(itemId).map { it?.let(repo::itemData) }, null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val tripMeta: StateFlow<TripDto?> = state(
+        repo.item(itemId).flatMapLatest { item ->
+            repo.trip(item?.tripId ?: "").map { t -> t?.let { repo.tripMeta(it) } }
+        },
+        null,
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val siblings: StateFlow<List<ItemEntity>> = state(
+        repo.item(itemId).flatMapLatest { repo.items(it?.tripId ?: "") }, emptyList(),
+    )
+
+    fun setStatus(status: ItemStatus) = item.value?.let { viewModelScope.launch { repo.setItemStatus(it.id, status) } }
+    fun setNote(note: String) = item.value?.let { viewModelScope.launch { repo.setItemNote(it.id, note) } }
+}
+
+class ImportViewModel(private val repo: Repository) : ViewModel() {
+    val text = MutableStateFlow("")
+    val result = MutableStateFlow<ParseResult?>(null)
+    val target = MutableStateFlow<String?>(null) // null = new trip
+    val done = MutableStateFlow<ImportSummary?>(null)
+    val trips: StateFlow<List<TripEntity>> = state(repo.trips(), emptyList())
+
+    fun setText(value: String) {
+        text.value = value
+        result.value = null
+    }
+
+    fun parse() {
+        val r = FormatParser.parse(text.value)
+        result.value = r
+        if (r is ParseResult.Ok) {
+            // Suggest merging into a trip with the same title.
+            target.value = trips.value.firstOrNull {
+                it.title.equals(r.document.trip.title, ignoreCase = true) && !it.deleted
+            }?.id
+        }
+    }
+
+    fun import() {
+        val r = result.value as? ParseResult.Ok ?: return
+        viewModelScope.launch { done.value = repo.import(r.document, target.value) }
+    }
+}

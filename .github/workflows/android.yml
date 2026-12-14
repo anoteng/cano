@@ -19,7 +19,7 @@ jobs:
         with:
           fetch-depth: 0 # versionCode = commit count
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -36,6 +36,9 @@ jobs:
 
       - name: Unit tests and debug APK
         working-directory: android
+        env:
+          JAVA_OPTS: -Djava.net.preferIPv4Stack=true
+          GRADLE_OPTS: -Djava.net.preferIPv4Stack=true
         run: ./gradlew testDebugUnitTest assembleDebug
 
       - name: Upload debug APK

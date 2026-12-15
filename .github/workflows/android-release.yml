@@ -1,0 +1,85 @@
+name: Android release
+
+# Run by hand (Actions > Android release > Run workflow).
+# Builds a signed AAB and, if PLAY_SERVICE_ACCOUNT_JSON is set and "upload" is ticked,
+# publishes it to the internal testing track. The very first AAB must be uploaded by
+# hand in Play Console.
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Upload to Play internal testing'
+        type: boolean
+        default: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # versionCode = commit count
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Install SDK 36
+        run: sdkmanager "build-tools;36.0.0" "platforms;android-36"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing config from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::ANDROID_KEYSTORE_BASE64 is not set"; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          {
+            echo "RELEASE_STORE_FILE=release.keystore"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } > android/local.properties
+
+      - name: Build release AAB
+        working-directory: android
+        env:
+          JAVA_OPTS: -Djava.net.preferIPv4Stack=true
+          GRADLE_OPTS: -Djava.net.preferIPv4Stack=true
+        run: ./gradlew testReleaseUnitTest bundleRelease
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cano-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: What's new
+        if: inputs.upload
+        run: |
+          mkdir -p android/whatsnew
+          git log -10 --pretty=format:"- %s" | grep -v '^- Merge' \
+            | awk '{ if (len + length($0) + 1 > 480) exit; print; len += length($0) + 1 }' \
+            > android/whatsnew/whatsnew-en-US
+
+      - name: Publish to internal testing
+        if: inputs.upload
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: no.noteng.cano
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          tracks: internal
+          status: completed
+          whatsNewDirectory: android/whatsnew

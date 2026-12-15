@@ -1,0 +1,21 @@
+[Unit]
+Description=Cano Travel sharing relay
+After=network.target
+
+[Service]
+Type=simple
+User=andreas
+WorkingDirectory=/home/andreas/holiday/server
+Environment=CANO_DB=/home/andreas/holiday/server/data/cano.db
+Environment=CANO_TTL_DAYS=14
+# SHA-256 fingerprints of the app signing certificates (Play app signing + upload/debug), comma separated
+Environment=CANO_APP_CERTS=
+ExecStart=/home/andreas/holiday/server/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8640 --proxy-headers --no-access-log
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/home/andreas/holiday/server/data
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -105,16 +105,16 @@
     <!-- Sharing -->
     <string name="share_title">Share</string>
     <string name="your_name">Your name or nickname</string>
-    <string name="share_explain">Share this trip with others. Everyone with a link gets the trip on their phone and sees who wants what. The trip is end-to-end encrypted: the server can't read it.</string>
+    <string name="share_explain">Share this trip with others. Everyone with a link gets the trip on their phone and sees who wants what. The trip is end-to-end encrypted: the server can\'t read it.</string>
     <string name="start_sharing">Start sharing</string>
     <string name="link_vote">Can vote</string>
     <string name="link_edit">Can edit</string>
-    <string name="link_vote_explain">People with this link see the trip and vote on what to do, but can't add, change or delete anything.</string>
+    <string name="link_vote_explain">People with this link see the trip and vote on what to do, but can\'t add, change or delete anything.</string>
     <string name="link_edit_explain">People with this link can also import, add, change and delete places. Only send it to people you trust.</string>
     <string name="copy_link">Copy link</string>
     <string name="send_link">Send link</string>
     <string name="link_copied">Link copied</string>
-    <string name="share_message">Join our trip "%1$s" in Cano Travel: %2$s</string>
+    <string name="share_message">Join our trip “%1$s” in Cano Travel: %2$s</string>
     <string name="members">Members (%1$d)</string>
     <string name="you">you</string>
     <string name="new_links">New links</string>

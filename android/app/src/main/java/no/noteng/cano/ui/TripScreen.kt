@@ -48,72 +48,109 @@ fun TripScreen(vm: TripViewModel, onBack: () -> Unit, onItem: (String) -> Unit, 
         Column(Modifier.padding(padding)) {
             TabRow(selectedTabIndex = tab) {
                 Tab(tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_list)) })
-                Tab(tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_days)) })
-                Tab(tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.tab_info)) })
+                Tab(tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_map)) })
+                Tab(tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.tab_days)) })
+                Tab(tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.tab_info)) })
             }
             when (tab) {
                 0 -> ItemList(vm, base, onItem)
-                1 -> DaysTab(vm, onItem)
+                1 -> MapTab(vm, base, onItem)
+                2 -> DaysTab(vm, onItem)
                 else -> InfoTab(vm)
             }
         }
     }
 }
 
+/** Items after the status and category filters, shared by the list and the map. */
 @Composable
-private fun ItemList(vm: TripViewModel, base: PlaceDto?, onItem: (String) -> Unit) {
+fun filteredItems(vm: TripViewModel): List<ItemEntity>? {
     val items by vm.items.collectAsState()
     val status by vm.statusFilter.collectAsState()
     val category by vm.categoryFilter.collectAsState()
-    val byDistance by vm.sortByDistance.collectAsState()
-    val all = items ?: return
+    return items
+        ?.filter { status == null || it.status == status }
+        ?.filter { category == null || it.category == category }
+}
 
-    fun distance(i: ItemEntity): Double? =
-        if (base == null || i.lat == null || i.lon == null) null
-        else Geo.distanceMeters(base.lat!!, base.lon!!, i.lat, i.lon)
+/** Where distances are measured from: the user's position if "near me" is on, else the base. */
+fun origin(sort: SortMode, me: LatLon?, base: PlaceDto?): LatLon? {
+    val home = base?.let { LatLon(it.lat!!, it.lon!!) }
+    return if (sort == SortMode.NEAR_ME) me ?: home else home
+}
 
-    val categories = all.map { it.category }.distinct().sorted()
-    val shown = all
-        .filter { status == null || it.status == status }
-        .filter { category == null || it.category == category }
-        .let { list -> if (byDistance && base != null) list.sortedBy { distance(it) ?: Double.MAX_VALUE } else list }
+fun distanceFrom(from: LatLon?, i: ItemEntity): Double? =
+    if (from == null || i.lat == null || i.lon == null) null else Geo.distanceMeters(from.lat, from.lon, i.lat, i.lon)
+
+@Composable
+fun FilterBar(vm: TripViewModel, base: PlaceDto?, showSort: Boolean) {
+    val items by vm.items.collectAsState()
+    val status by vm.statusFilter.collectAsState()
+    val category by vm.categoryFilter.collectAsState()
+    val sort by vm.sortMode.collectAsState()
+    val locating by vm.locating.collectAsState()
+    val requestLocation = rememberLocationRequest { granted -> if (granted) vm.locate() }
+    val categories = items.orEmpty().map { it.category }.distinct().sorted()
+
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (showSort) {
+            FilterChip(
+                sort == SortMode.NEAR_ME,
+                {
+                    if (sort == SortMode.NEAR_ME) vm.sortMode.value = SortMode.RANK
+                    else { vm.sortMode.value = SortMode.NEAR_ME; requestLocation() }
+                },
+                label = { Text(stringResource(if (locating) R.string.locating else R.string.near_me)) },
+                leadingIcon = { Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp)) },
+            )
+            if (base != null) FilterChip(
+                sort == SortMode.BASE,
+                { vm.sortMode.value = if (sort == SortMode.BASE) SortMode.RANK else SortMode.BASE },
+                label = { Text(stringResource(R.string.sort_distance)) },
+                leadingIcon = { Icon(Icons.Outlined.Home, null, Modifier.size(18.dp)) },
+            )
+        }
+        FilterChip(status == null, { vm.statusFilter.value = null }, label = { Text(stringResource(R.string.filter_all)) })
+        listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.NONE, ItemStatus.DONE, ItemStatus.NO).forEach { s ->
+            FilterChip(
+                status == s,
+                { vm.statusFilter.value = if (status == s) null else s },
+                label = { Text(statusLabel(s)) },
+                leadingIcon = { Icon(statusIcon(s), null, Modifier.size(18.dp)) },
+            )
+        }
+    }
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        categories.forEach { c ->
+            FilterChip(
+                category == c,
+                { vm.categoryFilter.value = if (category == c) null else c },
+                label = { Text(categoryLabel(c)) },
+                leadingIcon = { Icon(categoryIcon(c), null, Modifier.size(18.dp)) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ItemList(vm: TripViewModel, base: PlaceDto?, onItem: (String) -> Unit) {
+    val shown = filteredItems(vm) ?: return
+    val sort by vm.sortMode.collectAsState()
+    val me by vm.myLocation.collectAsState()
+    val from = origin(sort, me, base)
+    val sorted = if (sort != SortMode.RANK && from != null) shown.sortedBy { distanceFrom(from, it) ?: Double.MAX_VALUE } else shown
 
     Column {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            FilterChip(status == null, { vm.statusFilter.value = null }, label = { Text(stringResource(R.string.filter_all)) })
-            listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.NONE, ItemStatus.DONE, ItemStatus.NO).forEach { s ->
-                FilterChip(
-                    status == s,
-                    { vm.statusFilter.value = if (status == s) null else s },
-                    label = { Text(statusLabel(s)) },
-                    leadingIcon = { Icon(statusIcon(s), null, Modifier.size(18.dp)) },
-                )
-            }
-        }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (base != null) FilterChip(
-                byDistance, { vm.sortByDistance.value = !byDistance },
-                label = { Text(stringResource(R.string.sort_distance)) },
-                leadingIcon = { Icon(Icons.Outlined.NearMe, null, Modifier.size(18.dp)) },
-            )
-            categories.forEach { c ->
-                FilterChip(
-                    category == c,
-                    { vm.categoryFilter.value = if (category == c) null else c },
-                    label = { Text(categoryLabel(c)) },
-                    leadingIcon = { Icon(categoryIcon(c), null, Modifier.size(18.dp)) },
-                )
-            }
-        }
+        FilterBar(vm, base, showSort = true)
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-            items(shown, key = { it.id }) { item ->
-                ItemRow(item, distance(item), onClick = { onItem(item.id) }, onStatus = { vm.setItemStatus(item.id, it) })
+            items(sorted, key = { it.id }) { item ->
+                ItemRow(item, distanceFrom(from, item), onClick = { onItem(item.id) }, onStatus = { vm.setItemStatus(item.id, it) })
                 HorizontalDivider()
             }
         }

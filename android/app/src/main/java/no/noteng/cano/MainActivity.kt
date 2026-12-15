@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                     composable("trip/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                         val id = entry.arguments!!.getString("id")!!
                         TripScreen(
-                            vm = viewModel { TripViewModel(repo, id) },
+                            vm = viewModel { TripViewModel(repo, id) { currentLocation(applicationContext) } },
                             onBack = { if (!nav.popBackStack()) finish() },
                             onItem = { nav.navigate("item/$it") },
                             onImport = { nav.navigate("import") },

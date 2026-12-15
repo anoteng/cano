@@ -23,6 +23,10 @@
     <!-- Trip -->
     <string name="tab_list">Places</string>
     <string name="tab_days">Days</string>
+    <string name="tab_map">Map</string>
+    <string name="near_me">Near me</string>
+    <string name="locating">Finding you…</string>
+    <string name="details">Details</string>
     <string name="tab_info">Info</string>
     <string name="filter_all">All</string>
     <string name="sort_distance">Nearest the base</string>

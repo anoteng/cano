@@ -45,7 +45,15 @@ class TripsViewModel(private val repo: Repository) : ViewModel() {
 
 data class DayPlanView(val plan: DayPlanEntity, val items: List<ItemEntity>)
 
-class TripViewModel(private val repo: Repository, val tripId: String) : ViewModel() {
+enum class SortMode { RANK, BASE, NEAR_ME }
+
+data class LatLon(val lat: Double, val lon: Double)
+
+class TripViewModel(
+    private val repo: Repository,
+    val tripId: String,
+    private val locator: suspend () -> LatLon?,
+) : ViewModel() {
     val trip: StateFlow<TripEntity?> = state(repo.trip(tripId), null)
     val meta: StateFlow<TripDto?> = state(repo.trip(tripId).map { t -> t?.let { repo.tripMeta(it) } }, null)
     val items: StateFlow<List<ItemEntity>?> = state(repo.items(tripId), null)
@@ -61,7 +69,17 @@ class TripViewModel(private val repo: Repository, val tripId: String) : ViewMode
 
     val statusFilter = MutableStateFlow<ItemStatus?>(null)
     val categoryFilter = MutableStateFlow<String?>(null)
-    val sortByDistance = MutableStateFlow(false)
+    val sortMode = MutableStateFlow(SortMode.RANK)
+    val myLocation = MutableStateFlow<LatLon?>(null)
+    val locating = MutableStateFlow(false)
+
+    fun locate() {
+        if (locating.value) return
+        locating.value = true
+        viewModelScope.launch {
+            try { locator()?.let { myLocation.value = it } } finally { locating.value = false }
+        }
+    }
 
     fun setItemStatus(id: String, status: ItemStatus) = viewModelScope.launch { repo.setItemStatus(id, status) }
 }

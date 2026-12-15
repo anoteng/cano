@@ -18,16 +18,26 @@ format and keep all its information.
 4. `id`: a short, stable, lowercase slug (`"roque-nublo"`). If the user gives you an
    earlier export from the app, keep existing ids so the app can merge, and only add new
    items.
-5. Coordinates: decimal WGS84 `lat`/`lon`. Give the best point to *navigate to* (the
-   parking lot or entrance rather than the summit, if they differ; put the other in
-   `extra_locations`). Set `precision` honestly: `"exact"` (you are sure of the spot),
-   `"approximate"` (within a few hundred metres) or `"area"` (only the village/region).
-6. Mark how sure you are with `confidence` on facts and notes: `"certain"` (checked in a
+5. **Exact locations.** The app navigates to `lat`/`lon`, so they must be the exact
+   spot, not the town or region. Use decimal WGS84 with at least 4 decimals, and look the
+   place up (official site, OpenStreetMap, Google Maps) instead of estimating when you
+   can. Give the point to *navigate to*: the parking lot or entrance rather than the
+   summit, if they differ; put the other in `extra_locations`. Also give the street
+   `address` when the place has one. Set `precision` honestly: `"exact"` (you looked it
+   up), `"approximate"` (within a few hundred metres) or `"area"` (only the
+   village/region). Never pass off an estimate as `"exact"`.
+6. **Specific links.** Every link must lead to *this* place, event or booking: the
+   attraction's own website or ticket page, the restaurant's page, the event listing, the
+   trail on Komoot, the review page of this place. Never link to a generic guide, a
+   tourist board's front page, a search result or a "top 10" article as a stand-in. If
+   you can't find a specific page, leave the link out. The same goes for `source` URLs on
+   facts: link the page that states the fact.
+7. Mark how sure you are with `confidence` on facts and notes: `"certain"` (checked in a
    recent source), `"probable"` (well founded, but check price/time) or `"guess"`.
    Cite a source URL when you have one.
-7. Durations in minutes. Prices as text in local currency plus a `level`.
-8. Markdown is allowed in `description`, `text` and `note` fields (bold, lists, links).
-9. If the user mentions personal constraints (a bad foot, small children, a dog,
+8. Durations in minutes. Prices as text in local currency plus a `level`.
+9. Markdown is allowed in `description`, `text` and `note` fields (bold, lists, links).
+10. If the user mentions personal constraints (a bad foot, small children, a dog,
    wheelchair, no car…), define them as `criteria` on the trip and fill in
    `assessments` for every item.
 
@@ -87,7 +97,7 @@ format and keep all its information.
 | `facts` | array | `{ "text", "confidence", "source": "<url>" }` |
 | `tips` | array | `{ "text", "confidence" }` |
 | `reviews` | array | `{ "source": "Komoot", "rating": 4.9, "scale": 5, "count": 197, "url": "..." }` |
-| `links` | array | `{ "title", "url" }`, official site first |
+| `links` | array | `{ "title", "url" }`: pages about this exact item only (see rule 6), official site first |
 | `related` | array of item id | Good to combine with |
 
 **when**: `{ "days": ["fri", "sat", "sun"], "hours": "09:00–14:00", "closed": ["YYYY-MM-DD"],
@@ -183,4 +193,6 @@ Suggested combinations for one day, in visiting order.
 - One ```json block, valid JSON, `"format": "cano/1"`.
 - Every item has `id`, `title`, `category`, `location` with `lat`/`lon` and `precision`.
 - Every id referenced in `related`, `alternative` and `day_plans` exists in `items`.
+- Coordinates are the exact navigation point, and `precision` says how sure you are.
+- Every link and source points to a page about that specific place or event.
 - Every criterion has an assessment on every item.

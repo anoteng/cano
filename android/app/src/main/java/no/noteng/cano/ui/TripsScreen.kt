@@ -42,7 +42,7 @@ fun shareInstructions(context: Context) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripsScreen(vm: TripsViewModel, onOpen: (String) -> Unit, onImport: () -> Unit) {
+fun TripsScreen(vm: TripsViewModel, onOpen: (String) -> Unit, onImport: () -> Unit, onJoin: (String) -> Unit) {
     val rows by vm.trips.collectAsState()
     val context = LocalContext.current
     var showArchive by remember { mutableStateOf(false) }
@@ -56,6 +56,15 @@ fun TripsScreen(vm: TripsViewModel, onOpen: (String) -> Unit, onImport: () -> Un
                 actions = {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, null) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.join_from_clipboard)) },
+                            leadingIcon = { Icon(Icons.Outlined.GroupAdd, null) },
+                            onClick = {
+                                menu = false
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                onJoin(cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() ?: "")
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.copy_instructions)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },

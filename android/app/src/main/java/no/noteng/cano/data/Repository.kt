@@ -7,10 +7,13 @@ import no.noteng.cano.format.FormatParser
 import no.noteng.cano.format.ItemDto
 import no.noteng.cano.format.TripDto
 import java.util.UUID
+import no.noteng.cano.sync.ShareRole
+import no.noteng.cano.sync.SharingException
+import no.noteng.cano.sync.SyncEngine
 
 data class ImportSummary(val tripId: String, val added: Int, val updated: Int)
 
-class Repository(private val db: CanoDatabase) {
+class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
     private val json = FormatParser.json
     private fun now() = System.currentTimeMillis()
     private fun uuid() = UUID.randomUUID().toString()
@@ -29,8 +32,22 @@ class Repository(private val db: CanoDatabase) {
         if (pinned) db.trips().pin(id, now()) else db.trips().setPinned(id, false, now())
 
     suspend fun setTripStatus(id: String, status: TripStatus) = db.trips().setStatus(id, status, now())
-    suspend fun deleteTrip(id: String) = db.trips().softDelete(id, now())
-    suspend fun setItemStatus(id: String, status: ItemStatus) = db.items().setStatus(id, status, now())
+    suspend fun deleteTrip(id: String) {
+        sync.leave(id)
+        db.trips().softDelete(id, now())
+    }
+    fun members(tripId: String): Flow<List<MemberEntity>> = db.sharing().observeMembers(tripId)
+    fun votes(tripId: String): Flow<List<VoteEntity>> = db.sharing().observeVotes(tripId)
+    suspend fun getTrip(id: String): TripEntity? = db.trips().get(id)
+    suspend fun lastName(): String? = db.trips().lastName()
+
+    /** Role on a shared trip, or null when the trip is only on this phone. */
+    fun role(trip: TripEntity): ShareRole? = sync.keys(trip)?.role
+
+    suspend fun setItemStatus(id: String, status: ItemStatus) {
+        db.items().setStatus(id, status, now())
+        db.items().get(id)?.let { sync.recordVote(it.tripId, id, status) }
+    }
     suspend fun setItemNote(id: String, note: String?) = db.items().setNote(id, note?.ifBlank { null }, now())
 
     fun tripMeta(trip: TripEntity): TripDto? =
@@ -41,7 +58,16 @@ class Repository(private val db: CanoDatabase) {
 
     /** Imports a parsed document as a new trip, or merges it into [intoTripId].
      *  Merging updates the AI's content but never the user's status, notes or plans. */
-    suspend fun import(doc: CanoDocument, intoTripId: String?): ImportSummary = db.withTransaction {
+    suspend fun import(doc: CanoDocument, intoTripId: String?): ImportSummary {
+        intoTripId?.let { db.trips().get(it) }?.let { t ->
+            if (role(t) == ShareRole.READ) throw SharingException("This trip is shared with you read-only.")
+        }
+        val (summary, itemIds, planIds) = importLocal(doc, intoTripId)
+        sync.recordContent(summary.tripId, itemIds, planIds, tripChanged = true)
+        return summary
+    }
+
+    private suspend fun importLocal(doc: CanoDocument, intoTripId: String?): Triple<ImportSummary, List<String>, List<String>> = db.withTransaction {
         val t = now()
         val dto = doc.trip
         val metaJson = json.encodeToString(TripDto.serializer(), dto)
@@ -121,6 +147,7 @@ class Repository(private val db: CanoDatabase) {
         if (toUpdate.isNotEmpty()) db.items().updateAll(toUpdate)
         if (toInsert.isNotEmpty()) db.items().insertAll(toInsert)
 
+        val touchedPlans = mutableListOf<String>()
         // Suggested day plans: replace the suggestions, never the user's own plans.
         val plans = db.dayPlans().allForTrip(tripId).filter { it.suggested }.associateBy { it.sourceId }
         doc.dayPlans.forEachIndexed { index, p ->
@@ -141,13 +168,18 @@ class Repository(private val db: CanoDatabase) {
                     updatedAt = t,
                 )
             )
+            touchedPlans += planId
             db.dayPlans().clearItems(planId)
             db.dayPlans().insertItems(
                 p.itemIds.mapNotNull { sourceToId[it] }.distinct()
                     .mapIndexed { pos, itemId -> DayPlanItemEntity(planId, itemId, pos) }
             )
         }
-        ImportSummary(tripId, added = toInsert.size, updated = toUpdate.size)
+        Triple(
+            ImportSummary(tripId, added = toInsert.size, updated = toUpdate.size),
+            (toInsert + toUpdate).map { it.id },
+            touchedPlans,
+        )
     }
 
     /** Fallback match when the AI changed an id: same title (case-insensitive) within ~500 m. */

@@ -25,9 +25,18 @@ import no.noteng.cano.format.PlaceDto
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripScreen(vm: TripViewModel, onBack: () -> Unit, onItem: (String) -> Unit, onImport: () -> Unit) {
+fun TripScreen(vm: TripViewModel, onBack: () -> Unit, onItem: (String) -> Unit, onImport: () -> Unit, onShare: () -> Unit) {
     val trip by vm.trip.collectAsState()
     val meta by vm.meta.collectAsState()
+    val role by vm.role.collectAsState()
+
+    // Shared trips sync while they are on screen.
+    LaunchedEffect(trip?.shareId) {
+        if (trip?.shareId != null) while (true) {
+            vm.sync()
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     val base: PlaceDto? = meta?.bases?.let { bases ->
@@ -40,7 +49,19 @@ fun TripScreen(vm: TripViewModel, onBack: () -> Unit, onItem: (String) -> Unit, 
                 title = { Text(trip?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) } },
                 actions = {
-                    IconButton(onClick = onImport) { Icon(Icons.Outlined.FileDownload, stringResource(R.string.import_action)) }
+                    if (role != no.noteng.cano.sync.ShareRole.READ) {
+                        IconButton(onClick = onImport) { Icon(Icons.Outlined.FileDownload, stringResource(R.string.import_action)) }
+                    }
+                    IconButton(onClick = onShare) {
+                        Icon(
+                            when {
+                                trip?.shareId == null -> Icons.Outlined.PersonAdd
+                                trip?.syncError != null -> Icons.Outlined.CloudOff
+                                else -> Icons.Outlined.Group
+                            },
+                            stringResource(R.string.share_title),
+                        )
+                    }
                 },
             )
         },
@@ -145,12 +166,13 @@ private fun ItemList(vm: TripViewModel, base: PlaceDto?, onItem: (String) -> Uni
     val me by vm.myLocation.collectAsState()
     val from = origin(sort, me, base)
     val sorted = if (sort != SortMode.RANK && from != null) shown.sortedBy { distanceFrom(from, it) ?: Double.MAX_VALUE } else shown
+    val votes by vm.votes.collectAsState()
 
     Column {
         FilterBar(vm, base, showSort = true)
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
             items(sorted, key = { it.id }) { item ->
-                ItemRow(item, distanceFrom(from, item), onClick = { onItem(item.id) }, onStatus = { vm.setItemStatus(item.id, it) })
+                ItemRow(item, distanceFrom(from, item), votes[item.id].orEmpty(), onClick = { onItem(item.id) }, onStatus = { vm.setItemStatus(item.id, it) })
                 HorizontalDivider()
             }
         }
@@ -158,7 +180,13 @@ private fun ItemList(vm: TripViewModel, base: PlaceDto?, onItem: (String) -> Uni
 }
 
 @Composable
-private fun ItemRow(item: ItemEntity, distance: Double?, onClick: () -> Unit, onStatus: (ItemStatus) -> Unit) {
+private fun ItemRow(
+    item: ItemEntity,
+    distance: Double?,
+    votes: List<Pair<String, ItemStatus>>,
+    onClick: () -> Unit,
+    onStatus: (ItemStatus) -> Unit,
+) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = { Icon(categoryIcon(item.category), null, tint = MaterialTheme.colorScheme.primary) },
@@ -174,7 +202,10 @@ private fun ItemRow(item: ItemEntity, distance: Double?, onClick: () -> Unit, on
                 distance?.let { Geo.formatDistance(it) },
                 item.summary ?: item.subtitle,
             ).joinToString(" · ")
-            Text(line, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column {
+                Text(line, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (votes.isNotEmpty()) VoteLine(votes)
+            }
         },
         trailingContent = { StatusButton(item.status, onStatus) },
     )
@@ -283,4 +314,13 @@ private fun InfoTab(vm: TripViewModel) {
 @Composable
 fun SectionTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+/** "Want: Anna, Ben · Maybe: Chris" */
+@Composable
+fun VoteLine(votes: List<Pair<String, ItemStatus>>) {
+    val text = listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.DONE, ItemStatus.NO).mapNotNull { s ->
+        votes.filter { it.second == s }.takeIf { it.isNotEmpty() }?.let { v -> statusLabel(s) + ": " + v.joinToString(", ") { it.first } }
+    }.joinToString(" · ")
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }

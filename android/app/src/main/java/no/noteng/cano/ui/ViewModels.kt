@@ -67,6 +67,21 @@ class TripViewModel(
         emptyList(),
     )
 
+    val role: StateFlow<no.noteng.cano.sync.ShareRole?> = state(repo.trip(tripId).map { t -> t?.let { repo.role(it) } }, null)
+
+    /** For shared trips: item id -> who voted what (name, status), not counting "unmarked". */
+    val votes: StateFlow<Map<String, List<Pair<String, ItemStatus>>>> = state(
+        combine(repo.votes(tripId), repo.members(tripId)) { votes, members ->
+            val names = members.associate { it.memberId to it.name }
+            votes.filter { it.status != ItemStatus.NONE }
+                .groupBy { it.itemId }
+                .mapValues { (_, v) -> v.map { (names[it.memberId] ?: "?") to it.status }.sortedBy { it.first } }
+        },
+        emptyMap(),
+    )
+
+    fun sync() = viewModelScope.launch { repo.sync.sync(tripId) }
+
     val statusFilter = MutableStateFlow<ItemStatus?>(null)
     val categoryFilter = MutableStateFlow<String?>(null)
     val sortMode = MutableStateFlow(SortMode.RANK)
@@ -86,6 +101,19 @@ class TripViewModel(
 
 class ItemViewModel(private val repo: Repository, itemId: String) : ViewModel() {
     val item: StateFlow<ItemEntity?> = state(repo.item(itemId), null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val votes: StateFlow<List<Pair<String, ItemStatus>>> = state(
+        repo.item(itemId).flatMapLatest { item ->
+            val tripId = item?.tripId ?: ""
+            combine(repo.votes(tripId), repo.members(tripId)) { votes, members ->
+                val names = members.associate { it.memberId to it.name }
+                votes.filter { it.itemId == itemId && it.status != ItemStatus.NONE }
+                    .map { (names[it.memberId] ?: "?") to it.status }
+            }
+        },
+        emptyList(),
+    )
     val data: StateFlow<ItemDto?> = state(repo.item(itemId).map { it?.let(repo::itemData) }, null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -110,7 +138,12 @@ class ImportViewModel(private val repo: Repository) : ViewModel() {
     val result = MutableStateFlow<ParseResult?>(null)
     val target = MutableStateFlow<String?>(null) // null = new trip
     val done = MutableStateFlow<ImportSummary?>(null)
-    val trips: StateFlow<List<TripEntity>> = state(repo.trips(), emptyList())
+    /** Trips this phone may import into: local ones and those shared with the edit link. */
+    val trips: StateFlow<List<TripEntity>> = state(
+        repo.trips().map { list -> list.filter { repo.role(it) != no.noteng.cano.sync.ShareRole.READ } },
+        emptyList(),
+    )
+    val error = MutableStateFlow<String?>(null)
 
     fun setText(value: String) {
         text.value = value
@@ -130,6 +163,8 @@ class ImportViewModel(private val repo: Repository) : ViewModel() {
 
     fun import() {
         val r = result.value as? ParseResult.Ok ?: return
-        viewModelScope.launch { done.value = repo.import(r.document, target.value) }
+        viewModelScope.launch {
+            try { done.value = repo.import(r.document, target.value) } catch (e: Exception) { error.value = e.message }
+        }
     }
 }

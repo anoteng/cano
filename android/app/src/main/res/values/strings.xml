@@ -101,4 +101,36 @@
     <string name="cat_day_trip">Day trip</string>
     <string name="cat_event">Event</string>
     <string name="cat_other">Other</string>
+
+    <!-- Sharing -->
+    <string name="share_title">Share</string>
+    <string name="your_name">Your name or nickname</string>
+    <string name="share_explain">Share this trip with others. Everyone with a link gets the trip on their phone and sees who wants what. The trip is end-to-end encrypted: the server can't read it.</string>
+    <string name="start_sharing">Start sharing</string>
+    <string name="link_vote">Can vote</string>
+    <string name="link_edit">Can edit</string>
+    <string name="link_vote_explain">People with this link see the trip and vote on what to do, but can't add, change or delete anything.</string>
+    <string name="link_edit_explain">People with this link can also import, add, change and delete places. Only send it to people you trust.</string>
+    <string name="copy_link">Copy link</string>
+    <string name="send_link">Send link</string>
+    <string name="link_copied">Link copied</string>
+    <string name="share_message">Join our trip "%1$s" in Cano Travel: %2$s</string>
+    <string name="members">Members (%1$d)</string>
+    <string name="you">you</string>
+    <string name="new_links">New links</string>
+    <string name="new_links_explain">The current links stop working. People who already joined keep their copy but no longer get updates until you send them a new link.</string>
+    <string name="stop_sharing">Stop sharing on this phone</string>
+    <string name="stop_sharing_explain">This phone stops syncing the trip. You keep your copy, and the others keep theirs.</string>
+    <string name="ok">OK</string>
+    <string name="sync_now">Sync now</string>
+    <string name="synced_at">Synced %1$s</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_expired">The shared trip has expired on the server. Ask someone with the edit link to open it.</string>
+    <string name="kept_until">Kept on the server until %1$s; any activity extends it.</string>
+    <string name="join_title">Join a shared trip</string>
+    <string name="join_explain_vote">You were invited to a trip. Pick the name the others will see next to your votes.</string>
+    <string name="join_explain_edit">You were invited to a trip with permission to edit. Pick the name the others will see next to your votes.</string>
+    <string name="join_action">Join</string>
+    <string name="join_from_clipboard">Join with copied link</string>
+    <string name="not_a_link">This is not a valid Cano share link.</string>
 </resources>

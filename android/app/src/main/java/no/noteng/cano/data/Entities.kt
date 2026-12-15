@@ -1,5 +1,6 @@
 package no.noteng.cano.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -31,6 +32,23 @@ data class TripEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    // Sharing (null when the trip is only on this phone). See DESIGN.md.
+    val shareId: String? = null,
+    /** The link fragment: write secret, or read secret + write public key. */
+    val shareSecret: String? = null,
+    /** Ed25519 seed of this phone's member key for the trip (base64url). */
+    val memberSeed: String? = null,
+    val memberId: String? = null,
+    val myName: String? = null,
+    @ColumnInfo(defaultValue = "0") val syncSeq: Long = 0,
+    @ColumnInfo(defaultValue = "0") val lastSnapshotSeq: Long = 0,
+    val shareExpiresAt: Long? = null,
+    val lastSyncAt: Long? = null,
+    val syncError: String? = null,
+    /** Highest clock seen on this trip (hybrid logical clock). */
+    @ColumnInfo(defaultValue = "0") val clock: Long = 0,
+    /** Clock of the last change to the shared trip fields. */
+    @ColumnInfo(defaultValue = "0") val hlc: Long = 0,
 )
 
 @Entity(
@@ -65,6 +83,7 @@ data class ItemEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val hlc: Long = 0,
 )
 
 @Entity(
@@ -91,6 +110,7 @@ data class DayPlanEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val hlc: Long = 0,
 )
 
 @Entity(
@@ -106,4 +126,31 @@ data class DayPlanItemEntity(
     val planId: String,
     val itemId: String,
     val position: Int,
+)
+
+@Entity(tableName = "members", primaryKeys = ["tripId", "memberId"])
+data class MemberEntity(
+    val tripId: String,
+    val memberId: String,
+    val name: String,
+    val hlc: Long,
+)
+
+@Entity(tableName = "votes", primaryKeys = ["tripId", "itemId", "memberId"], indices = [Index("tripId")])
+data class VoteEntity(
+    val tripId: String,
+    val itemId: String,
+    val memberId: String,
+    val status: ItemStatus,
+    val hlc: Long,
+)
+
+/** Signed operations waiting to be sent to the relay. */
+@Entity(tableName = "outbox", indices = [Index("tripId")])
+data class OutboxEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tripId: String,
+    val kind: String,
+    /** JSON of SignedOp; encrypted when sent. */
+    val op: String,
 )

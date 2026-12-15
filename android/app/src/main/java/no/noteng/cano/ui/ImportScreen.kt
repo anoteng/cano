@@ -30,6 +30,7 @@ fun ImportScreen(vm: ImportViewModel, onBack: () -> Unit, onDone: (String) -> Un
     val target by vm.target.collectAsState()
     val trips by vm.trips.collectAsState()
     val done by vm.done.collectAsState()
+    val importError by vm.error.collectAsState()
 
     LaunchedEffect(done) { done?.let { onDone(it.tripId) } }
 
@@ -99,6 +100,7 @@ fun ImportScreen(vm: ImportViewModel, onBack: () -> Unit, onDone: (String) -> Un
                     Button(onClick = vm::import, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.import_action))
                     }
+                    importError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
                 null -> {}
             }

@@ -70,6 +70,7 @@ fun ItemScreen(vm: ItemViewModel, onBack: () -> Unit, onItem: (String) -> Unit) 
     val data by vm.data.collectAsState()
     val meta by vm.tripMeta.collectAsState()
     val siblings by vm.siblings.collectAsState()
+    val votes by vm.votes.collectAsState()
     val context = LocalContext.current
     val it = item ?: return
     val d = data
@@ -103,6 +104,8 @@ fun ItemScreen(vm: ItemViewModel, onBack: () -> Unit, onItem: (String) -> Unit) 
                     )
                 }
             }
+
+            if (votes.isNotEmpty()) VoteLine(votes)
 
             if (it.lat != null && it.lon != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

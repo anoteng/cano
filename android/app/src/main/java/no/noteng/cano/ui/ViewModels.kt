@@ -133,7 +133,8 @@ class ItemViewModel(private val repo: Repository, itemId: String) : ViewModel() 
     fun setNote(note: String) = item.value?.let { viewModelScope.launch { repo.setItemNote(it.id, note) } }
 }
 
-class ImportViewModel(private val repo: Repository) : ViewModel() {
+/** [preferredTrip]: the trip that was open when import was started, chosen as target by default. */
+class ImportViewModel(private val repo: Repository, private val preferredTrip: String? = null) : ViewModel() {
     val text = MutableStateFlow("")
     val result = MutableStateFlow<ParseResult?>(null)
     val target = MutableStateFlow<String?>(null) // null = new trip
@@ -154,10 +155,11 @@ class ImportViewModel(private val repo: Repository) : ViewModel() {
         val r = FormatParser.parse(text.value)
         result.value = r
         if (r is ParseResult.Ok) {
-            // Suggest merging into a trip with the same title.
-            target.value = trips.value.firstOrNull {
-                it.title.equals(r.document.trip.title, ignoreCase = true) && !it.deleted
-            }?.id
+            // Import into the trip that was open; otherwise suggest one with the same title.
+            target.value = trips.value.firstOrNull { it.id == preferredTrip && !it.deleted }?.id
+                ?: trips.value.firstOrNull {
+                    it.title.equals(r.document.trip.title, ignoreCase = true) && !it.deleted
+                }?.id
         }
     }
 

@@ -107,8 +107,10 @@ _buckets: dict[str, list[float]] = {}
 
 
 def client_ip(request: Request) -> str:
-    # nginx sets X-Real-IP; fall back to the socket address.
-    return request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
+    # Behind Cloudflare the real client is in CF-Connecting-IP; nginx sets X-Real-IP
+    # (the Cloudflare edge when proxied); fall back to the socket address.
+    h = request.headers
+    return h.get("cf-connecting-ip") or h.get("x-real-ip") or (request.client.host if request.client else "?")
 
 
 def rate_limit(request: Request):

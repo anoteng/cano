@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
                             vm = viewModel { TripViewModel(repo, id) { currentLocation(applicationContext) } },
                             onBack = { if (!nav.popBackStack()) finish() },
                             onItem = { nav.navigate("item/$it") },
-                            onImport = { nav.navigate("import") },
+                            onImport = { nav.navigate("import?trip=$id") },
                             onShare = { nav.navigate("share/$id") },
                         )
                     }
@@ -82,8 +82,12 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
-                    composable("import") {
-                        val vm = viewModel { ImportViewModel(repo) }
+                    composable(
+                        "import?trip={trip}",
+                        listOf(navArgument("trip") { type = NavType.StringType; nullable = true; defaultValue = null }),
+                    ) { entry ->
+                        val preferred = entry.arguments?.getString("trip")
+                        val vm = viewModel { ImportViewModel(repo, preferred) }
                         LaunchedEffect(shared) {
                             shared?.let { vm.setText(it); vm.parse(); incoming.value = null }
                         }

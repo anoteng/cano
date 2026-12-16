@@ -15,6 +15,8 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the play/<versionCode> tag after an upload
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,12 +68,7 @@ jobs:
           retention-days: 30
 
       - name: What's new
-        if: inputs.upload
-        run: |
-          mkdir -p android/whatsnew
-          git log -10 --pretty=format:"- %s" | grep -v '^- Merge' \
-            | awk '{ if (len + length($0) + 1 > 480) exit; print; len += length($0) + 1 }' \
-            > android/whatsnew/whatsnew-en-US
+        run: .github/scripts/whatsnew.sh android/whatsnew/whatsnew-en-US
 
       - name: Publish to internal testing
         if: inputs.upload
@@ -83,3 +80,10 @@ jobs:
           tracks: internal
           status: completed
           whatsNewDirectory: android/whatsnew
+
+      - name: Tag the uploaded version
+        if: inputs.upload
+        run: |
+          tag="play/$(git rev-list --count HEAD)"
+          git tag "$tag"
+          git push origin "$tag"

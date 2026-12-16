@@ -1,0 +1,367 @@
+{
+  "format": "cano/1",
+  "generated": {
+    "by": "Claude (sample)",
+    "date": "2026-12-16"
+  },
+  "trip": {
+    "title": "Madeira",
+    "destination": "Madeira, Portugal",
+    "kind": "holiday",
+    "language": "en",
+    "summary": "A sample trip: mountains in the centre, gardens in Funchal and pools in the north-west. A car helps outside Funchal.",
+    "bases": [
+      {
+        "id": "funchal",
+        "name": "Funchal city centre",
+        "lat": 32.6497,
+        "lon": -16.9081,
+        "precision": "area"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "walking",
+        "label": "Easy walking",
+        "description": "For someone who can walk a few km on paths, but not steep or rough terrain.",
+        "levels": [
+          {
+            "id": "ok",
+            "label": "Doable"
+          },
+          {
+            "id": "adapt",
+            "label": "With adjustments"
+          },
+          {
+            "id": "avoid",
+            "label": "Don't"
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "title": "Weather",
+        "text": "The north and the mountains are often cloudy while the south coast is sunny; check the webcams before driving up.",
+        "confidence": "probable"
+      }
+    ]
+  },
+  "items": [
+    {
+      "id": "pico-do-arieiro",
+      "title": "Pico do Arieiro",
+      "subtitle": "sunrise above the clouds",
+      "rank": 1,
+      "category": "viewpoint",
+      "region": "Centre",
+      "summary": "Drive to the summit for a view across the central mountains, often above a sea of clouds.",
+      "tags": [
+        "sunrise",
+        "mountains"
+      ],
+      "location": {
+        "name": "Pico do Arieiro",
+        "lat": 32.7355,
+        "lon": -16.9286,
+        "precision": "approximate"
+      },
+      "access": {
+        "by_car": "yes"
+      },
+      "duration": {
+        "min_minutes": 30,
+        "max_minutes": 90,
+        "text": "30–90 min"
+      },
+      "cost": {
+        "level": "free",
+        "text": "Free"
+      },
+      "assessments": {
+        "walking": {
+          "level": "ok",
+          "note": "The viewpoint is a short walk from the car park."
+        }
+      },
+      "facts": [
+        {
+          "text": "At 1,818 m it is the third-highest peak of Madeira.",
+          "confidence": "certain",
+          "source": "https://en.wikipedia.org/wiki/Pico_do_Arieiro"
+        }
+      ],
+      "links": [
+        {
+          "title": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Pico_do_Arieiro"
+        }
+      ],
+      "related": [
+        "pico-ruivo"
+      ],
+      "when": {
+        "best_time": "sunrise"
+      }
+    },
+    {
+      "id": "pico-ruivo",
+      "title": "Pico Ruivo",
+      "subtitle": "the highest point of the island",
+      "rank": 2,
+      "category": "hike",
+      "region": "Centre",
+      "summary": "The classic ridge trail from Pico do Arieiro, or a shorter route from Achada do Teixeira.",
+      "tags": [
+        "mountains"
+      ],
+      "location": {
+        "name": "Pico Ruivo",
+        "lat": 32.759,
+        "lon": -16.9425,
+        "precision": "approximate"
+      },
+      "access": {
+        "by_car": "partial"
+      },
+      "duration": {
+        "min_minutes": 180,
+        "max_minutes": 360,
+        "text": "3–6 hours"
+      },
+      "cost": {
+        "level": "free",
+        "text": "Free"
+      },
+      "assessments": {
+        "walking": {
+          "level": "avoid",
+          "note": "Steep steps and narrow ridges; enjoy the view from Pico do Arieiro instead.",
+          "alternative": "pico-do-arieiro"
+        }
+      },
+      "facts": [
+        {
+          "text": "At 1,862 m it is the highest peak of Madeira.",
+          "confidence": "certain",
+          "source": "https://en.wikipedia.org/wiki/Pico_Ruivo"
+        }
+      ],
+      "links": [
+        {
+          "title": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Pico_Ruivo"
+        }
+      ],
+      "related": [
+        "pico-do-arieiro"
+      ]
+    },
+    {
+      "id": "cabo-girao",
+      "title": "Cabo Girão",
+      "subtitle": "glass skywalk on a sea cliff",
+      "rank": 3,
+      "category": "viewpoint",
+      "region": "South",
+      "summary": "A glass platform at the edge of one of the highest sea cliffs in Europe.",
+      "tags": [
+        "cliffs"
+      ],
+      "location": {
+        "name": "Cabo Girão",
+        "lat": 32.6559,
+        "lon": -17.0045,
+        "precision": "approximate"
+      },
+      "access": {
+        "by_car": "yes"
+      },
+      "duration": {
+        "min_minutes": 30,
+        "max_minutes": 60,
+        "text": "30–60 min"
+      },
+      "cost": {
+        "level": "low",
+        "text": "Small fee"
+      },
+      "assessments": {
+        "walking": {
+          "level": "ok",
+          "note": "Level walk from the car park."
+        }
+      },
+      "facts": [],
+      "links": [
+        {
+          "title": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Cabo_Gir%C3%A3o"
+        }
+      ],
+      "related": []
+    },
+    {
+      "id": "mercado-dos-lavradores",
+      "title": "Mercado dos Lavradores",
+      "subtitle": "the farmers' market in Funchal",
+      "rank": 4,
+      "category": "market",
+      "region": "Funchal",
+      "summary": "Fruit, flowers and fish under one roof; busiest on Friday morning.",
+      "tags": [
+        "food"
+      ],
+      "location": {
+        "name": "Mercado dos Lavradores",
+        "lat": 32.6487,
+        "lon": -16.9035,
+        "precision": "approximate"
+      },
+      "access": {
+        "by_car": "partial"
+      },
+      "duration": {
+        "min_minutes": 45,
+        "max_minutes": 90,
+        "text": "45–90 min"
+      },
+      "cost": {
+        "level": "free",
+        "text": "Free entry"
+      },
+      "assessments": {
+        "walking": {
+          "level": "ok",
+          "note": "Compact and flat."
+        }
+      },
+      "facts": [],
+      "links": [
+        {
+          "title": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Mercado_dos_Lavradores"
+        }
+      ],
+      "related": [],
+      "when": {
+        "best_time": "Friday morning"
+      }
+    },
+    {
+      "id": "monte-palace",
+      "title": "Monte Palace Tropical Garden",
+      "subtitle": "gardens above Funchal",
+      "rank": 5,
+      "category": "nature",
+      "region": "Funchal",
+      "summary": "Terraced gardens with ponds and tiles; reach them by cable car from the seafront.",
+      "tags": [
+        "garden",
+        "cable car"
+      ],
+      "location": {
+        "name": "Monte Palace Tropical Garden",
+        "lat": 32.6758,
+        "lon": -16.9036,
+        "precision": "approximate"
+      },
+      "access": {
+        "by_car": "yes"
+      },
+      "duration": {
+        "min_minutes": 90,
+        "max_minutes": 150,
+        "text": "1.5–2.5 hours"
+      },
+      "cost": {
+        "level": "medium",
+        "text": "Entry fee"
+      },
+      "assessments": {
+        "walking": {
+          "level": "adapt",
+          "note": "Many slopes and steps; stay on the upper paths."
+        }
+      },
+      "facts": [],
+      "links": [
+        {
+          "title": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Monte_Palace_Tropical_Garden"
+        }
+      ],
+      "related": []
+    },
+    {
+      "id": "porto-moniz-pools",
+      "title": "Porto Moniz natural pools",
+      "subtitle": "swimming in lava rock pools",
+      "rank": 6,
+      "category": "swim",
+      "region": "North-west",
+      "summary": "Sea-water pools in volcanic rock on the north-west tip of the island.",
+      "tags": [
+        "swimming"
+      ],
+      "location": {
+        "name": "Porto Moniz natural pools",
+        "lat": 32.8676,
+        "lon": -17.1709,
+        "precision": "approximate"
+      },
+      "access": {
+        "by_car": "yes"
+      },
+      "duration": {
+        "min_minutes": 60,
+        "max_minutes": 180,
+        "text": "1–3 hours"
+      },
+      "cost": {
+        "level": "low",
+        "text": "Small fee"
+      },
+      "assessments": {
+        "walking": {
+          "level": "ok",
+          "note": "Paved paths and ladders into the pools."
+        }
+      },
+      "facts": [],
+      "links": [],
+      "related": []
+    }
+  ],
+  "day_plans": [
+    {
+      "id": "mountains",
+      "title": "Mountain day",
+      "item_ids": [
+        "pico-do-arieiro",
+        "pico-ruivo"
+      ],
+      "drive": "about 40 min from Funchal",
+      "walking": "up to 12 km"
+    },
+    {
+      "id": "funchal",
+      "title": "Funchal",
+      "item_ids": [
+        "mercado-dos-lavradores",
+        "monte-palace"
+      ],
+      "walking": "2–3 km"
+    },
+    {
+      "id": "west",
+      "title": "The west coast",
+      "item_ids": [
+        "cabo-girao",
+        "porto-moniz-pools"
+      ],
+      "drive": "about 1 hour each way"
+    }
+  ]
+}

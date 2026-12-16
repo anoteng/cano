@@ -30,7 +30,7 @@ import java.util.zip.GZIPOutputStream
 class SharingException(message: String) : Exception(message)
 
 /**
- * Sharing and sync of trips through the relay (DESIGN.md, "Offline first, optional sharing").
+ * Sharing and sync of trips through the relay.
  * Local changes are recorded as signed operations in the outbox; [sync] sends them and
  * applies everything new from the relay with last-writer-wins per element.
  */

@@ -1,6 +1,6 @@
 # Cano relay
 
-End-to-end encrypted relay for shared trips. The design is in `../DESIGN.md` under "Offline first, optional sharing".
+End-to-end encrypted relay for shared trips.
 
 ## Development
 

@@ -3,7 +3,7 @@
 Stores end-to-end encrypted operation logs for shared trips. The server never sees
 keys or content: it only checks bearer tokens against stored SHA-256 hashes, enforces
 which envelope kinds a read or write member may append, and deletes trips 14 days
-after their last activity. See DESIGN.md, "Offline first, optional sharing".
+after their last activity.
 """
 import base64
 import hashlib

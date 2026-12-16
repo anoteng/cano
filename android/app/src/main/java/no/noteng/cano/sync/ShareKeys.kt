@@ -5,7 +5,7 @@ const val RELAY_URL = "https://cano.noteng.no"
 enum class ShareRole { WRITE, READ }
 
 /**
- * Keys for one shared trip, all derived from the secret in the link (DESIGN.md).
+ * Keys for one shared trip, all derived from the secret in the link.
  * Write link: #writeSecret (32 bytes). Read link: #readSecret + writePublicKey (64 bytes),
  * so read members can check that content was signed by someone holding the write link.
  */

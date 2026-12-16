@@ -32,7 +32,7 @@ data class TripEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
-    // Sharing (null when the trip is only on this phone). See DESIGN.md.
+    // Sharing (null when the trip is only on this phone).
     val shareId: String? = null,
     /** The link fragment: write secret, or read secret + write public key. */
     val shareSecret: String? = null,

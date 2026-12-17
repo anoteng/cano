@@ -15,9 +15,9 @@ format and keep all its information.
    otherwise. Set `trip.language` to that language (ISO 639-1, e.g. `"nl"`, `"no"`, `"en"`).
 3. Every item needs `id`, `title`, `category` and `location`. Everything else is
    optional: leave a field out instead of guessing wildly or writing `null`.
-4. `id`: a short, stable, lowercase slug (`"roque-nublo"`). If the user gives you an
-   earlier export from the app, keep existing ids so the app can merge, and only add new
-   items.
+4. `id`: a short, stable, lowercase slug (`"pico-do-arieiro"`). If the user gives you
+   an existing trip from the app, keep its ids and answer as described in
+   "Updating an existing trip" below.
 5. **Exact locations.** The app navigates to `lat`/`lon`, so they must be the exact
    spot, not the town or region. Use decimal WGS84 with at least 4 decimals, and look the
    place up (official site, OpenStreetMap, Google Maps) instead of estimating when you
@@ -40,6 +40,34 @@ format and keep all its information.
 10. If the user mentions personal constraints (a bad foot, small children, a dog,
    wheelchair, no car…), define them as `criteria` on the trip and fill in
    `assessments` for every item.
+
+## Updating an existing trip
+
+Sometimes you are given the user's current trip from the app (a JSON document after
+these instructions, or a link to it) together with a request such as "add three rainy-day
+options" or "the museum is closed on Mondays, fix it". Then answer with **only the
+changes**, not the whole trip:
+
+```json
+{
+  "format": "cano/1",
+  "mode": "update",
+  "items": [ /* new items, and changed items in full */ ],
+  "day_plans": [ /* new or changed day plans in full */ ],
+  "remove": ["item-id-to-remove"],
+  "remove_day_plans": ["day-plan-id-to-remove"]
+}
+```
+
+- `"mode": "update"` is required, so the app knows the rest of the trip stays as it is.
+- An item with an existing `id` replaces that item: send **every field** of it, not just
+  the changed one. Use new ids for new items.
+- `related`, `alternative` and `day_plans` may refer to ids that are already in the trip.
+- Leave out `trip`, unless the request changes the trip itself (summary, bases, criteria,
+  notes); then send the full `trip` block.
+- Only remove items when the user asks for it or an item no longer exists.
+- Items in the export may carry a `user` block (the travellers' ticks, votes and notes).
+  Use it to understand what they like, but never send it back: the app keeps it.
 
 ## Structure
 
@@ -189,6 +217,9 @@ Suggested combinations for one day, in visiting order.
 ```
 
 ## Checklist before you answer
+
+- Updating an existing trip: `"mode": "update"`, only new and changed items (each in
+  full), existing ids kept.
 
 - One ```json block, valid JSON, `"format": "cano/1"`.
 - Every item has `id`, `title`, `category`, `location` with `lat`/`lon` and `precision`.

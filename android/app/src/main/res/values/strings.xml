@@ -133,4 +133,28 @@
     <string name="join_action">Join</string>
     <string name="join_from_clipboard">Join with copied link</string>
     <string name="not_a_link">This is not a valid Cano share link.</string>
+    <!-- Ask AI -->
+    <string name="ask_ai_title">Ask an AI</string>
+    <string name="ask_ai_explain">Let an AI such as Claude or ChatGPT suggest changes to this trip. It gets the instructions and the trip as it is now, with your ticks and votes, and answers with only the changes, which you then import here.</string>
+    <string name="ask_ai_request">What do you want? (optional)</string>
+    <string name="ask_ai_request_hint">Add three things to do when it rains</string>
+    <string name="ask_ai_include_notes">Include my notes</string>
+    <string name="ask_ai_copy_heading">Copy to the AI chat</string>
+    <string name="ask_ai_copy_explain">Copies the instructions, the trip and your request. Paste it all into the chat. Nothing leaves the phone until you paste it.</string>
+    <string name="ask_ai_copy">Copy for the AI</string>
+    <string name="ai_copied">Copied. Paste it into your AI chat.</string>
+    <string name="ask_ai_link_heading">Or give the AI a link</string>
+    <string name="ask_ai_link_explain">For chats that can read web pages. The trip is uploaded unencrypted, and anyone with the link can read it for 24 hours. You can withdraw it at any time.</string>
+    <string name="ask_ai_create_link">Create link</string>
+    <string name="ask_ai_link_expires">Readable until %1$s</string>
+    <string name="ask_ai_copy_message">Copy message</string>
+    <string name="ai_message_copied">Message copied. Paste it into your AI chat.</string>
+    <string name="ai_link_message">Read %1$s. It has instructions and our current trip from the Cano Travel app. Follow the instructions and answer with only the changes.</string>
+    <string name="ask_ai_refresh_link">Update with latest changes</string>
+    <string name="ask_ai_withdraw">Withdraw link</string>
+    <string name="ask_ai_answer_explain">When the AI has answered, copy its whole answer and import it here.</string>
+    <string name="ask_ai_import_answer">Import the answer</string>
+    <string name="import_update_counts">Changes: %1$d new or changed places, %2$d to remove, %3$d day plans</string>
+    <string name="import_update_note">Only these changes are applied. Your ticks, votes, notes and own plans stay as they are.</string>
+    <string name="import_update_needs_trip">These are changes to an existing trip. Choose which one.</string>
 </resources>

@@ -102,3 +102,24 @@ def test_landing_and_assetlinks(client):
     page = client.get(f"/j/{tid}")
     assert page.status_code == 200 and "cano://j/" in page.text
     assert client.get("/.well-known/assetlinks.json").json() == []
+
+
+def test_ai_page_lifecycle(client):
+    text = "# Trip\n\nInstructions æøå\n"
+    res = client.post("/v1/ai", content=text.encode(), headers={"Content-Type": "text/markdown"})
+    assert res.status_code == 201, res.text
+    page = res.json()
+    got = client.get(f"/ai/{page['id']}")
+    assert got.status_code == 200 and got.text == text
+    assert got.headers["x-robots-tag"].startswith("noindex")
+    assert client.delete(f"/v1/ai/{page['id']}", headers={"Authorization": "Bearer wrong"}).status_code == 404
+    assert client.delete(f"/v1/ai/{page['id']}", headers={"Authorization": f"Bearer {page['token']}"}).status_code == 204
+    assert client.get(f"/ai/{page['id']}").status_code == 404
+
+
+def test_ai_page_expires_and_limits(client):
+    page = client.post("/v1/ai", content=b"hello").json()
+    client.mod.cleanup(now=int(time.time()) + client.mod.AI_TTL_SECONDS + 10)
+    assert client.get(f"/ai/{page['id']}").status_code == 404
+    assert client.post("/v1/ai", content=b"   ").status_code == 400
+    assert client.post("/v1/ai", content=b"x" * (client.mod.MAX_AI_BYTES + 1)).status_code == 413

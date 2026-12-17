@@ -82,8 +82,16 @@ fun ImportScreen(vm: ImportViewModel, onBack: () -> Unit, onDone: (String) -> Un
                     val doc = r.document
                     ElevatedCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
-                            Text(doc.trip.title ?: "", style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.import_counts, doc.items.size, doc.dayPlans.size))
+                            if (doc.isUpdate) {
+                                Text(
+                                    stringResource(R.string.import_update_counts, doc.items.size, doc.remove.size, doc.dayPlans.size + doc.removeDayPlans.size),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(stringResource(R.string.import_update_note), style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text(doc.trip.title ?: "", style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.import_counts, doc.items.size, doc.dayPlans.size))
+                            }
                         }
                     }
                     if (r.warnings.isNotEmpty()) {
@@ -92,12 +100,16 @@ fun ImportScreen(vm: ImportViewModel, onBack: () -> Unit, onDone: (String) -> Un
                         if (r.warnings.size > 20) Text("…", style = MaterialTheme.typography.bodySmall)
                     }
                     Text(stringResource(R.string.import_into), style = MaterialTheme.typography.titleSmall)
-                    TargetOption(stringResource(R.string.new_trip), target == null) { vm.target.value = null }
+                    if (!doc.isUpdate) {
+                        TargetOption(stringResource(R.string.new_trip), target == null) { vm.target.value = null }
+                    }
                     trips.forEach { t -> TargetOption(t.title, target == t.id) { vm.target.value = t.id } }
-                    if (target != null) {
+                    if (doc.isUpdate && target == null) {
+                        Text(stringResource(R.string.import_update_needs_trip), color = MaterialTheme.colorScheme.error)
+                    } else if (target != null && !doc.isUpdate) {
                         Text(stringResource(R.string.merge_note), style = MaterialTheme.typography.bodySmall)
                     }
-                    Button(onClick = vm::import, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = vm::import, enabled = !(doc.isUpdate && target == null), modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.import_action))
                     }
                     importError?.let { Text(it, color = MaterialTheme.colorScheme.error) }

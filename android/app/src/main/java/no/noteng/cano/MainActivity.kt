@@ -57,6 +57,22 @@ class MainActivity : ComponentActivity() {
                             onItem = { nav.navigate("item/$it") },
                             onImport = { nav.navigate("import?trip=$id") },
                             onShare = { nav.navigate("share/$id") },
+                            onAskAi = { nav.navigate("ai/$id") },
+                        )
+                    }
+                    composable("ai/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                        val id = entry.arguments!!.getString("id")!!
+                        AskAiScreen(
+                            vm = viewModel {
+                                AskAiViewModel(
+                                    repo,
+                                    getSharedPreferences("cano", MODE_PRIVATE),
+                                    formatInstructions(applicationContext),
+                                    id,
+                                )
+                            },
+                            onBack = { nav.popBackStack() },
+                            onImport = { nav.navigate("import?trip=$id") },
                         )
                     }
                     composable("item/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry ->

@@ -11,7 +11,7 @@ import no.noteng.cano.sync.ShareRole
 import no.noteng.cano.sync.SharingException
 import no.noteng.cano.sync.SyncEngine
 
-data class ImportSummary(val tripId: String, val added: Int, val updated: Int)
+data class ImportSummary(val tripId: String, val added: Int, val updated: Int, val removed: Int = 0)
 
 class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
     private val json = FormatParser.json
@@ -62,16 +62,18 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
         intoTripId?.let { db.trips().get(it) }?.let { t ->
             if (role(t) == ShareRole.READ) throw SharingException("This trip is shared with you read-only.")
         }
+        if (doc.isUpdate && intoTripId == null) throw IllegalArgumentException("These are changes to an existing trip: choose which one.")
         val (summary, itemIds, planIds) = importLocal(doc, intoTripId)
-        sync.recordContent(summary.tripId, itemIds, planIds, tripChanged = true)
+        sync.recordContent(summary.tripId, itemIds, planIds, tripChanged = !doc.isUpdate || doc.trip != TripDto())
         return summary
     }
 
     private suspend fun importLocal(doc: CanoDocument, intoTripId: String?): Triple<ImportSummary, List<String>, List<String>> = db.withTransaction {
         val t = now()
-        val dto = doc.trip
-        val metaJson = json.encodeToString(TripDto.serializer(), dto)
         val existing = intoTripId?.let { db.trips().get(it) }
+        // An update without a trip block keeps the trip as it is.
+        val dto = if (doc.isUpdate && doc.trip == TripDto()) existing?.let { tripMeta(it) } ?: doc.trip else doc.trip
+        val metaJson = json.encodeToString(TripDto.serializer(), dto)
         val tripId = existing?.id ?: uuid()
         val kind = if (dto.kind == "local") TripKind.LOCAL else TripKind.HOLIDAY
         val trip = existing?.copy(
@@ -144,12 +146,22 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
                 sourceToId[sourceId] = id
             }
         }
+        // Update mode: items the AI removed (soft delete, so the removal syncs).
+        val removeIds = doc.remove.toSet()
+        val removed = current.filter { it.sourceId in removeIds && !it.deleted && toUpdate.none { u -> u.id == it.id } }
+            .map { it.copy(deleted = true, updatedAt = t) }
+        toUpdate += removed
         if (toUpdate.isNotEmpty()) db.items().updateAll(toUpdate)
         if (toInsert.isNotEmpty()) db.items().insertAll(toInsert)
 
         val touchedPlans = mutableListOf<String>()
         // Suggested day plans: replace the suggestions, never the user's own plans.
         val plans = db.dayPlans().allForTrip(tripId).filter { it.suggested }.associateBy { it.sourceId }
+        val removePlans = doc.removeDayPlans.toSet()
+        plans.values.filter { it.sourceId in removePlans && !it.deleted }.forEach {
+            db.dayPlans().upsert(it.copy(deleted = true, updatedAt = t))
+            touchedPlans += it.id
+        }
         doc.dayPlans.forEachIndexed { index, p ->
             val sourceId = p.id ?: FormatParser.slugify(p.title ?: "day-${index + 1}")
             val planId = plans[sourceId]?.id ?: uuid()
@@ -176,9 +188,55 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
             )
         }
         Triple(
-            ImportSummary(tripId, added = toInsert.size, updated = toUpdate.size),
+            ImportSummary(tripId, added = toInsert.size, updated = toUpdate.size - removed.size, removed = removed.size),
             (toInsert + toUpdate).map { it.id },
             touchedPlans,
+        )
+    }
+
+    /** The trip as a cano/1 document for an AI to read: content plus, per item, the
+     *  travellers' ticks and votes, and notes if [includeNotes]. */
+    suspend fun exportForAi(tripId: String, includeNotes: Boolean): CanoDocument {
+        val trip = db.trips().get(tripId) ?: throw IllegalArgumentException("Unknown trip")
+        val meta = tripMeta(trip) ?: TripDto()
+        val items = db.items().allForTrip(tripId).filter { !it.deleted }
+            .sortedWith(compareBy({ it.rank ?: 9999 }, { it.title }))
+        val names = db.sharing().members(tripId).associate { it.memberId to it.name }
+        val votes = db.sharing().votes(tripId).groupBy { it.itemId }
+        val bySourceId = items.associate { it.id to it.sourceId }
+        val plans = db.dayPlans().allForTrip(tripId).filter { !it.deleted }
+        return CanoDocument(
+            format = no.noteng.cano.format.FORMAT_ID,
+            generated = no.noteng.cano.format.Generated(by = "Cano Travel (export)", date = java.time.LocalDate.now().toString()),
+            trip = meta.copy(
+                title = trip.title, destination = trip.destination ?: meta.destination,
+                summary = trip.summary ?: meta.summary,
+                dates = if (trip.startDate != null || trip.endDate != null)
+                    no.noteng.cano.format.DateRange(trip.startDate, trip.endDate) else meta.dates,
+            ),
+            items = items.map { e ->
+                val d = itemData(e) ?: ItemDto()
+                val v = votes[e.id].orEmpty().filter { it.status != ItemStatus.NONE }
+                    .associate { (names[it.memberId] ?: it.memberId.take(6)) to it.status.name.lowercase() }
+                val user = no.noteng.cano.format.UserDto(
+                    status = e.status.takeIf { it != ItemStatus.NONE }?.name?.lowercase(),
+                    votes = v,
+                    note = if (includeNotes) e.userNote else null,
+                ).takeIf { it.status != null || it.votes.isNotEmpty() || it.note != null }
+                d.copy(
+                    id = e.sourceId, title = e.title,
+                    location = if (e.locationEdited) (d.location ?: no.noteng.cano.format.PlaceDto())
+                        .copy(lat = e.lat, lon = e.lon, precision = "exact") else d.location,
+                    user = user,
+                )
+            },
+            dayPlans = plans.map { p ->
+                no.noteng.cano.format.DayPlanDto(
+                    id = p.sourceId ?: p.id, title = p.title,
+                    itemIds = db.dayPlans().itemIds(p.id).mapNotNull { bySourceId[it] },
+                    weekday = p.weekday, drive = p.drive, walking = p.walking, note = p.note,
+                )
+            },
         )
     }
 

@@ -14,6 +14,7 @@ class RelayException(val code: Int, message: String) : IOException(message)
 @Serializable data class WireOpOut(val seq: Long, val kind: String, val ciphertext: String)
 @Serializable data class PutTripBody(val read_hash: String, val write_hash: String, val snapshot: WireOp? = null)
 @Serializable data class PutTripResult(val created: Boolean, val seq: Long? = null, val expires_at: Long)
+@Serializable data class AiPageResult(val id: String, val token: String, val expires_at: Long)
 @Serializable data class PostOpsBody(val ops: List<WireOp>)
 @Serializable data class PostOpsResult(val seq: Long, val expires_at: Long)
 @Serializable data class GetOpsResult(
@@ -39,18 +40,31 @@ class RelayClient(private val baseUrl: String = RELAY_URL) {
     suspend fun getOps(shareId: String, auth: String, after: Long): GetOpsResult =
         json.decodeFromString(GetOpsResult.serializer(), request("GET", "/v1/trips/$shareId/ops?after=$after", auth, null))
 
-    private suspend fun request(method: String, path: String, auth: String, body: String?): String =
+    /** Publishes plain text for an AI to read at [aiPageUrl] (readable by anyone with the link, 24 h). */
+    suspend fun createAiPage(text: String): AiPageResult =
+        json.decodeFromString(AiPageResult.serializer(), request("POST", "/v1/ai", null, text, "text/markdown; charset=utf-8"))
+
+    suspend fun deleteAiPage(id: String, token: String) {
+        request("DELETE", "/v1/ai/$id", token, null)
+    }
+
+    fun aiPageUrl(id: String) = "$baseUrl/ai/$id"
+
+    private suspend fun request(
+        method: String, path: String, auth: String?, body: String?,
+        contentType: String = "application/json",
+    ): String =
         withContext(Dispatchers.IO) {
             val conn = URL(baseUrl + path).openConnection() as HttpURLConnection
             try {
                 conn.requestMethod = method
                 conn.connectTimeout = 15_000
                 conn.readTimeout = 30_000
-                conn.setRequestProperty("Authorization", "Bearer $auth")
+                if (auth != null) conn.setRequestProperty("Authorization", "Bearer $auth")
                 conn.setRequestProperty("Accept", "application/json")
                 if (body != null) {
                     conn.doOutput = true
-                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.setRequestProperty("Content-Type", contentType)
                     conn.outputStream.use { it.write(body.toByteArray()) }
                 }
                 val code = conn.responseCode

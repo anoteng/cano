@@ -77,4 +77,41 @@ class FormatParserTest {
             assertTrue("${f.name}: $bad", bad.isEmpty())
         }
     }
+
+    @Test
+    fun updateModeAllowsRemovalsAndOutsideReferences() {
+        val r = FormatParser.parse("""
+            {"format": "cano/1", "mode": "update",
+             "items": [{ "id": "new", "title": "New place", "category": "food",
+                         "location": { "lat": 1.0, "lon": 2.0 }, "related": ["already-there"],
+                         "user": { "status": "want" } }],
+             "remove": ["old"]}
+        """.trimIndent())
+        assertTrue(r is ParseResult.Ok)
+        val doc = (r as ParseResult.Ok).document
+        assertTrue(doc.isUpdate)
+        assertEquals(listOf("old"), doc.remove)
+        assertNull(doc.items.single().user)
+        assertTrue(r.warnings.none { "unknown item" in it })
+        assertNull(doc.trip.title)
+    }
+
+    @Test
+    fun updateWithOnlyRemovalsParses() {
+        val r = FormatParser.parse("""{"format": "cano/1", "mode": "update", "remove": ["a"]}""")
+        assertTrue(r is ParseResult.Ok)
+        assertTrue(FormatParser.parse("""{"format": "cano/1", "remove": ["a"]}""") is ParseResult.Error)
+    }
+
+    @Test
+    fun aiDocumentRoundTrips() {
+        val doc = (FormatParser.parse(sample) as ParseResult.Ok).document
+        val withUser = doc.copy(items = doc.items.map { it.copy(user = UserDto(status = "want")) })
+        val text = aiDocument("# Instructions", withUser)
+        assertTrue(text.startsWith("# Instructions"))
+        assertTrue("\"user\"" in text)
+        val back = FormatParser.parse(text) as ParseResult.Ok
+        assertEquals(doc.items.map { it.id }, back.document.items.map { it.id })
+        assertNull(back.document.items.first().user)
+    }
 }

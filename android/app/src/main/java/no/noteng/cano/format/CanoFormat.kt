@@ -12,10 +12,19 @@ const val FORMAT_ID = "cano/1"
 data class CanoDocument(
     val format: String? = null,
     val generated: Generated? = null,
+    /** "update": only the changes to an existing trip (FORMAT.md, "Updating an existing trip"). */
+    val mode: String? = null,
     val trip: TripDto = TripDto(),
     val items: List<ItemDto> = emptyList(),
     @SerialName("day_plans") val dayPlans: List<DayPlanDto> = emptyList(),
-)
+    /** Update mode: ids of items and day plans to remove. */
+    val remove: List<String> = emptyList(),
+    @SerialName("remove_day_plans") val removeDayPlans: List<String> = emptyList(),
+) {
+    val isUpdate: Boolean get() = mode.equals(MODE_UPDATE, ignoreCase = true)
+}
+
+const val MODE_UPDATE = "update"
 
 @Serializable
 data class Generated(val by: String? = null, val date: String? = null)
@@ -90,6 +99,16 @@ data class ItemDto(
     val reviews: List<ReviewDto> = emptyList(),
     val links: List<LinkDto> = emptyList(),
     val related: List<String> = emptyList(),
+    /** Only in exports for an AI: the travellers' own data. Never imported. */
+    val user: UserDto? = null,
+)
+
+@Serializable
+data class UserDto(
+    val status: String? = null,
+    /** Member name to status, on shared trips. */
+    val votes: Map<String, String> = emptyMap(),
+    val note: String? = null,
 )
 
 @Serializable

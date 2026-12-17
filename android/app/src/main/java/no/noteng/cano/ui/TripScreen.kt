@@ -25,7 +25,14 @@ import no.noteng.cano.format.PlaceDto
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripScreen(vm: TripViewModel, onBack: () -> Unit, onItem: (String) -> Unit, onImport: () -> Unit, onShare: () -> Unit) {
+fun TripScreen(
+    vm: TripViewModel,
+    onBack: () -> Unit,
+    onItem: (String) -> Unit,
+    onImport: () -> Unit,
+    onShare: () -> Unit,
+    onAskAi: () -> Unit,
+) {
     val trip by vm.trip.collectAsState()
     val meta by vm.meta.collectAsState()
     val role by vm.role.collectAsState()
@@ -52,6 +59,7 @@ fun TripScreen(vm: TripViewModel, onBack: () -> Unit, onItem: (String) -> Unit, 
                     if (role != no.noteng.cano.sync.ShareRole.READ) {
                         IconButton(onClick = onImport) { Icon(Icons.Outlined.FileDownload, stringResource(R.string.import_action)) }
                     }
+                    IconButton(onClick = onAskAi) { Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.ask_ai_title)) }
                     IconButton(onClick = onShare) {
                         Icon(
                             when {

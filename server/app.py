@@ -4,6 +4,10 @@ Stores end-to-end encrypted operation logs for shared trips. The server never se
 keys or content: it only checks bearer tokens against stored SHA-256 hashes, enforces
 which envelope kinds a read or write member may append, and deletes trips 14 days
 after their last activity.
+
+AI pages (/ai/<id>) are the one exception: the user chooses to publish a plain-text copy
+of a trip with instructions so an AI chat can read it. They are read-only, expire after
+24 hours and can be withdrawn with the token returned at creation.
 """
 import base64
 import hashlib
@@ -12,13 +16,14 @@ import html
 import json
 import os
 import re
+import secrets
 import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 DB_PATH = os.environ.get("CANO_DB", "cano.db")
@@ -29,6 +34,9 @@ MAX_TRIP_BYTES = 10 * 1024 * 1024
 MAX_OPS_PER_REQUEST = 200
 MAX_OPS_PER_RESPONSE = 1000
 RATE_PER_MINUTE = int(os.environ.get("CANO_RATE_PER_MINUTE", "120"))
+AI_TTL_SECONDS = int(os.environ.get("CANO_AI_TTL_HOURS", "24")) * 3600
+MAX_AI_BYTES = 1024 * 1024
+AI_PAGES_PER_HOUR = int(os.environ.get("CANO_AI_PER_HOUR", "30"))
 # SHA-256 fingerprints of the app signing certificates, comma separated, for App Links.
 APP_CERT_FINGERPRINTS = [f for f in os.environ.get("CANO_APP_CERTS", "").split(",") if f]
 APP_PACKAGES = ["no.noteng.cano", "no.noteng.cano.debug"]
@@ -56,6 +64,13 @@ CREATE TABLE IF NOT EXISTS ops (
     PRIMARY KEY (trip_id, seq)
 );
 CREATE INDEX IF NOT EXISTS ops_snapshot ON ops(trip_id, kind, seq);
+CREATE TABLE IF NOT EXISTS ai_pages (
+    id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
 """
 
 _lock = threading.Lock()
@@ -81,6 +96,7 @@ def cleanup(now=None):
     now = now or int(time.time())
     with _lock, db() as conn:
         conn.execute("DELETE FROM trips WHERE expires_at < ?", (now,))
+        conn.execute("DELETE FROM ai_pages WHERE expires_at < ?", (now,))
 
 
 @asynccontextmanager
@@ -329,6 +345,74 @@ def get_ops(trip_id: str, after: int = 0, authorization: str | None = Header(Non
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
+
+
+# ---------- AI pages ----------
+
+_ai_buckets: dict[str, list[float]] = {}
+
+
+def ai_rate_limit(request: Request):
+    now = time.monotonic()
+    ip = client_ip(request)
+    with _lock:
+        stamps = [t for t in _ai_buckets.get(ip, []) if now - t < 3600]
+        if len(stamps) >= AI_PAGES_PER_HOUR:
+            raise HTTPException(429, "Too many AI pages; try again later")
+        stamps.append(now)
+        _ai_buckets[ip] = stamps
+        if len(_ai_buckets) > 10000:
+            _ai_buckets.clear()
+
+
+@app.post("/v1/ai", status_code=201, dependencies=[Depends(rate_limit), Depends(ai_rate_limit)])
+async def create_ai_page(request: Request):
+    """Publish a plain-text trip with instructions for an AI. Returns its id, the token
+    that withdraws it, and when it expires."""
+    raw = await request.body()
+    if len(raw) > MAX_AI_BYTES:
+        raise HTTPException(413, "Too large")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(400, "Body must be UTF-8 text")
+    if not text.strip():
+        raise HTTPException(400, "Empty")
+    page_id, token = secrets.token_urlsafe(16), secrets.token_urlsafe(24)
+    now = int(time.time())
+    with _lock, db() as conn:
+        conn.execute(
+            "INSERT INTO ai_pages (id, token_hash, body, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+            (page_id, sha256_hex(token), text, now, now + AI_TTL_SECONDS),
+        )
+    return {"id": page_id, "token": token, "expires_at": now + AI_TTL_SECONDS}
+
+
+@app.get("/ai/{page_id}", dependencies=[Depends(rate_limit)])
+def read_ai_page(page_id: str):
+    check_trip_id(page_id)
+    with db() as conn:
+        row = conn.execute(
+            "SELECT body FROM ai_pages WHERE id = ? AND expires_at >= ?", (page_id, int(time.time()))
+        ).fetchone()
+    if row is None:
+        raise HTTPException(404, "This link has expired or was withdrawn.")
+    return PlainTextResponse(
+        row[0],
+        media_type="text/markdown; charset=utf-8",
+        headers={"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store"},
+    )
+
+
+@app.delete("/v1/ai/{page_id}", status_code=204, dependencies=[Depends(rate_limit)])
+def delete_ai_page(page_id: str, authorization: str | None = Header(None)):
+    check_trip_id(page_id)
+    token = bearer(authorization)
+    with _lock, db() as conn:
+        row = conn.execute("SELECT token_hash FROM ai_pages WHERE id = ?", (page_id,)).fetchone()
+        if row is None or not token or not hmac.compare_digest(sha256_hex(token), row[0]):
+            raise HTTPException(404, "Unknown page")
+        conn.execute("DELETE FROM ai_pages WHERE id = ?", (page_id,))
 
 
 # ---------- links ----------

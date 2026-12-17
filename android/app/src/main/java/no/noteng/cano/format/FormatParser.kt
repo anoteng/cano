@@ -43,7 +43,10 @@ object FormatParser {
         if (doc.format != null && doc.format != FORMAT_ID) {
             warnings += "Unknown format \"${doc.format}\", reading it as $FORMAT_ID."
         }
-        if (doc.items.isEmpty()) return ParseResult.Error("The document contains no items.")
+        val update = doc.isUpdate
+        if (doc.items.isEmpty() && !(update && (doc.remove.isNotEmpty() || doc.removeDayPlans.isNotEmpty() ||
+                doc.dayPlans.isNotEmpty() || doc.trip != TripDto()))
+        ) return ParseResult.Error("The document contains no items.")
 
         val seen = mutableSetOf<String>()
         val items = doc.items.mapIndexedNotNull { i, item ->
@@ -67,9 +70,13 @@ object FormatParser {
             if (loc?.lat == null || loc.lon == null) {
                 warnings += "\"$title\" has no coordinates."
             }
-            item.copy(id = id, title = title, category = category)
+            item.copy(id = id, title = title, category = category, user = null)
         }
 
+        if (update) {
+            // References may point to items that are already in the trip; the import checks them.
+            return ParseResult.Ok(doc.copy(items = items), warnings)
+        }
         val ids = items.mapNotNull { it.id }.toSet()
         items.forEach { item ->
             item.related.filterNot { it in ids }.forEach {

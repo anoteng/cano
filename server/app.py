@@ -3,7 +3,7 @@
 Stores end-to-end encrypted operation logs for shared trips. The server never sees
 keys or content: it only checks bearer tokens against stored SHA-256 hashes, enforces
 which envelope kinds a read or write member may append, and deletes trips 14 days
-after their last activity.
+after their last activity. Photos are stored the same way, as encrypted blobs per trip.
 
 AI pages (/ai/<id>) are the one exception: the user chooses to publish a plain-text copy
 of a trip with instructions so an AI chat can read it. They are read-only, expire after
@@ -23,7 +23,7 @@ import time
 from contextlib import asynccontextmanager, contextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
 
 DB_PATH = os.environ.get("CANO_DB", "cano.db")
@@ -34,6 +34,10 @@ MAX_TRIP_BYTES = 10 * 1024 * 1024
 MAX_OPS_PER_REQUEST = 200
 MAX_OPS_PER_RESPONSE = 1000
 RATE_PER_MINUTE = int(os.environ.get("CANO_RATE_PER_MINUTE", "120"))
+MAX_BLOB_BYTES = 2560 * 1024  # below nginx client_max_body_size 3m
+MAX_TRIP_BLOB_BYTES = int(os.environ.get("CANO_TRIP_BLOB_MB", "100")) * 1024 * 1024
+MAX_TOTAL_BLOB_BYTES = int(os.environ.get("CANO_TOTAL_BLOB_MB", "3000")) * 1024 * 1024
+BLOB_ID = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 AI_TTL_SECONDS = int(os.environ.get("CANO_AI_TTL_HOURS", "24")) * 3600
 MAX_AI_BYTES = 1024 * 1024
 AI_PAGES_PER_HOUR = int(os.environ.get("CANO_AI_PER_HOUR", "30"))
@@ -64,6 +68,14 @@ CREATE TABLE IF NOT EXISTS ops (
     PRIMARY KEY (trip_id, seq)
 );
 CREATE INDEX IF NOT EXISTS ops_snapshot ON ops(trip_id, kind, seq);
+CREATE TABLE IF NOT EXISTS blobs (
+    trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    data BLOB NOT NULL,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (trip_id, id)
+);
 CREATE TABLE IF NOT EXISTS ai_pages (
     id TEXT PRIMARY KEY,
     token_hash TEXT NOT NULL,
@@ -340,6 +352,65 @@ def get_ops(trip_id: str, after: int = 0, authorization: str | None = Header(Non
         "more": more,
         "expires_at": expires,
     }
+
+
+# ---------- blobs (encrypted photos) ----------
+
+def check_blob_id(blob_id: str):
+    if not BLOB_ID.match(blob_id):
+        raise HTTPException(400, "Invalid blob id")
+
+
+@app.put("/v1/trips/{trip_id}/blobs/{blob_id}", dependencies=[Depends(rate_limit)])
+async def put_blob(trip_id: str, blob_id: str, request: Request, authorization: str | None = Header(None)):
+    """Store an encrypted blob (a photo). Any member may add one; it lives as long as the trip."""
+    check_trip_id(trip_id)
+    check_blob_id(blob_id)
+    data = await request.body()
+    if not data:
+        raise HTTPException(400, "Empty")
+    if len(data) > MAX_BLOB_BYTES:
+        raise HTTPException(413, "Blob too large")
+    with _lock, db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            trip = load_trip(conn, trip_id)
+            if role_for(trip, bearer(authorization)) is None:
+                raise HTTPException(404, "Unknown or expired trip")
+            if conn.execute("SELECT 1 FROM blobs WHERE trip_id = ? AND id = ?", (trip_id, blob_id)).fetchone():
+                expires = touch(conn, trip_id)
+                conn.execute("COMMIT")
+                return {"created": False, "expires_at": expires}
+            used = conn.execute("SELECT COALESCE(SUM(size), 0) FROM blobs WHERE trip_id = ?", (trip_id,)).fetchone()[0]
+            if used + len(data) > MAX_TRIP_BLOB_BYTES:
+                raise HTTPException(413, "No room for more photos in this trip")
+            total = conn.execute("SELECT COALESCE(SUM(size), 0) FROM blobs").fetchone()[0]
+            if total + len(data) > MAX_TOTAL_BLOB_BYTES:
+                raise HTTPException(507, "The server is full; try again later")
+            conn.execute(
+                "INSERT INTO blobs (trip_id, id, data, size, created_at) VALUES (?, ?, ?, ?, ?)",
+                (trip_id, blob_id, data, len(data), int(time.time())),
+            )
+            expires = touch(conn, trip_id)
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return JSONResponse({"created": True, "expires_at": expires}, status_code=201)
+
+
+@app.get("/v1/trips/{trip_id}/blobs/{blob_id}", dependencies=[Depends(rate_limit)])
+def get_blob(trip_id: str, blob_id: str, authorization: str | None = Header(None)):
+    check_trip_id(trip_id)
+    check_blob_id(blob_id)
+    with db() as conn:
+        trip = load_trip(conn, trip_id)
+        if role_for(trip, bearer(authorization)) is None:
+            raise HTTPException(404, "Unknown or expired trip")
+        row = conn.execute("SELECT data FROM blobs WHERE trip_id = ? AND id = ?", (trip_id, blob_id)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Unknown blob")
+    return Response(row[0], media_type="application/octet-stream", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/healthz")

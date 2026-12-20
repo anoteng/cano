@@ -16,6 +16,8 @@ import no.noteng.cano.data.ItemEntity
 import no.noteng.cano.data.ItemStatus
 import no.noteng.cano.data.MemberEntity
 import no.noteng.cano.data.OutboxEntity
+import no.noteng.cano.data.PhotoEntity
+import no.noteng.cano.data.PhotoStore
 import no.noteng.cano.data.TripEntity
 import no.noteng.cano.data.TripKind
 import no.noteng.cano.data.TripStatus
@@ -34,7 +36,11 @@ class SharingException(message: String) : Exception(message)
  * Local changes are recorded as signed operations in the outbox; [sync] sends them and
  * applies everything new from the relay with last-writer-wins per element.
  */
-class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = RelayClient()) {
+class SyncEngine(
+    private val db: CanoDatabase,
+    private val photos: PhotoStore,
+    private val relay: RelayClient = RelayClient(),
+) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -71,6 +77,26 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
         enqueue(trip, keys, Kind.MEMBER, hlc, OpBody(t = "hello", name = name))
         requestSync(tripId)
     }
+
+    /** Records a photo added or removed on this phone. Any member may do this for their own photos. */
+    suspend fun recordPhoto(photoId: String) {
+        val photo = db.photos().get(photoId) ?: return
+        val trip = db.trips().get(photo.tripId) ?: return
+        val keys = keys(trip) ?: return
+        val hlc = nextClock(trip)
+        val updated = photo.copy(
+            author = photo.author ?: trip.memberId,
+            blobId = photo.blobId ?: newBlobId(),
+            hlc = hlc,
+        )
+        db.photos().upsert(updated)
+        enqueue(trip, keys, Kind.MEMBER, hlc, OpBody(t = "photo", photo = sharedPhoto(updated)))
+        requestSync(trip.id)
+    }
+
+    private fun newBlobId() = Crypto.b64url(Crypto.random(16))
+
+    private fun blobAad(keys: ShareKeys, blobId: String) = "cano1|${keys.shareId}|blob|$blobId".toByteArray()
 
     /** Called after an import or edit of a shared trip. Only write members may do this. */
     suspend fun recordContent(tripId: String, itemIds: Collection<String>, planIds: Collection<String>, tripChanged: Boolean) {
@@ -139,6 +165,10 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
             db.sharing().clearMembers(tripId)
             db.sharing().clearVotes(tripId)
             db.sharing().upsertMember(MemberEntity(tripId, memberId, name, hlc))
+            // Photos on this phone (mine, or kept from an earlier share) go along, encrypted.
+            db.photos().allForTrip(tripId).filter { !it.deleted && it.file != null }.forEach {
+                db.photos().upsert(it.copy(author = it.author ?: memberId, blobId = it.blobId ?: newBlobId(), uploaded = false, hlc = hlc))
+            }
             // My existing ticks become my votes.
             db.items().allForTrip(tripId).filter { it.status != ItemStatus.NONE && !it.deleted }.forEach {
                 db.sharing().upsertVote(VoteEntity(tripId, it.id, memberId, it.status, hlc))
@@ -151,6 +181,7 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
             db.syncState().setShare(tripId, null, null, null, null, name)
             throw SharingException("Could not reach the sharing server: ${e.message}")
         }
+        requestSync(tripId) // sends the photos
         keys
     }
 
@@ -165,6 +196,9 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
             PutTripBody(Crypto.sha256Hex(keys.readAuth), Crypto.sha256Hex(keys.writeAuth), wire),
         )
         db.sharing().clearOutbox(trip.id) // the snapshot covers everything
+        // A new or revived trip on the relay has no photos yet: send every one this phone has.
+        db.photos().allForTrip(trip.id).filter { it.blobId != null && it.file != null && !it.deleted }
+            .forEach { db.photos().upsert(it.copy(uploaded = false)) }
         val seq = res.seq ?: 0
         db.syncState().bumpClock(trip.id, hlc)
         db.syncState().synced(trip.id, seq, seq, res.expires_at, now())
@@ -231,6 +265,7 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
         var trip = db.trips().get(tripId) ?: return@withLock false
         val keys = keys(trip) ?: return@withLock false
         try {
+            uploadPhotos(trip, keys)
             push(trip, keys)
             trip = db.trips().get(tripId)!!
             var seq = trip.syncSeq
@@ -248,6 +283,7 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
                 expires = res.expires_at
             } while (res.more)
             db.syncState().synced(tripId, seq, snapshotSeq, expires, now())
+            downloadPhotos(trip, keys)
             // Compact: a fresh snapshot lets the relay drop old operations.
             if (keys.role == ShareRole.WRITE && latest - snapshotSeq > 500) {
                 trip = db.trips().get(tripId)!!
@@ -270,6 +306,32 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
         } catch (e: IOException) {
             db.syncState().failed(tripId, e.message ?: "Network error", now())
             false
+        }
+    }
+
+    /** Sends photo files before the ops that refer to them. */
+    private suspend fun uploadPhotos(trip: TripEntity, keys: ShareKeys) {
+        for (p in db.photos().pendingUploads(trip.id)) {
+            val bytes = runCatching { photos.readBytes(p.file!!) }.getOrNull() ?: continue
+            relay.putBlob(keys.shareId, keys.auth, p.blobId!!, Crypto.encrypt(keys.encKey, bytes, blobAad(keys, p.blobId)))
+            db.photos().setUploaded(p.id)
+        }
+    }
+
+    /** Fetches photos from other members; a missing blob is tried again next time. */
+    private suspend fun downloadPhotos(trip: TripEntity, keys: ShareKeys) {
+        for (p in db.photos().pendingDownloads(trip.id, limit = 30)) {
+            val blobId = p.blobId ?: continue
+            val sealed = try {
+                relay.getBlob(keys.shareId, keys.auth, blobId)
+            } catch (e: RelayException) {
+                if (e.code == 404) continue else throw e
+            }
+            val plain = runCatching { Crypto.decrypt(keys.encKey, sealed, blobAad(keys, blobId)) }.getOrNull() ?: continue
+            val stored = runCatching { photos.saveBytes(plain) }.getOrNull() ?: continue
+            val current = db.photos().get(p.id)
+            if (current == null || current.deleted) photos.delete(stored.file)
+            else db.photos().upsert(current.copy(file = stored.file, width = stored.width, height = stored.height, uploaded = true))
         }
     }
 
@@ -302,10 +364,12 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
                     s.plans.forEach { applyPlan(trip.id, it) }
                     s.members.forEach { applyMember(trip.id, it) }
                     s.votes.forEach { applyVote(trip, it) }
+                    s.photos.forEach { applyPhoto(trip, it, signer = null) }
                 }
                 Kind.MEMBER -> when (body.t) {
                     "hello" -> body.name?.let { applyMember(trip.id, SharedMember(op.a, it.take(40), op.h)) }
                     "vote" -> if (body.id != null && body.status != null) applyVote(trip, SharedVote(body.id, op.a, body.status, op.h))
+                    "photo" -> body.photo?.let { applyPhoto(trip, it, signer = op.a) }
                 }
             }
         }
@@ -372,6 +436,24 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
         if (s.memberId == trip.memberId) db.items().setStatus(s.itemId, status, now())
     }
 
+    /** [signer]: the member who signed a member op, who must be the photo's author;
+     *  null for snapshots, which the write key signs. */
+    private suspend fun applyPhoto(trip: TripEntity, s: SharedPhoto, signer: String?) {
+        if (signer != null && s.author != signer) return
+        val existing = db.photos().get(s.id)
+        if (existing != null && (existing.tripId != trip.id || s.hlc <= existing.hlc)) return
+        if (existing?.author != null && existing.author != s.author) return
+        if (s.deleted) photos.delete(existing?.file)
+        db.photos().upsert(
+            PhotoEntity(
+                id = s.id, tripId = trip.id, itemId = s.itemId, author = s.author,
+                file = if (s.deleted) null else existing?.file, blobId = s.blobId,
+                uploaded = existing?.uploaded ?: true, width = s.width, height = s.height,
+                createdAt = s.createdAt, deleted = s.deleted, hlc = s.hlc,
+            )
+        )
+    }
+
     // ---------------------------------------------------------------- snapshot
 
     private fun sharedTrip(t: TripEntity) = SharedTrip(
@@ -398,6 +480,12 @@ class SyncEngine(private val db: CanoDatabase, private val relay: RelayClient = 
         plans = db.dayPlans().allForTrip(trip.id).map { sharedPlan(it) },
         members = db.sharing().members(trip.id).map { SharedMember(it.memberId, it.name, it.hlc) },
         votes = db.sharing().votes(trip.id).map { SharedVote(it.itemId, it.memberId, it.status.name, it.hlc) },
+        photos = db.photos().allForTrip(trip.id).filter { it.author != null && it.blobId != null }.map(::sharedPhoto),
+    )
+
+    private fun sharedPhoto(p: PhotoEntity) = SharedPhoto(
+        id = p.id, itemId = p.itemId, author = p.author!!, blobId = p.blobId!!, width = p.width, height = p.height,
+        createdAt = p.createdAt, deleted = p.deleted, hlc = p.hlc,
     )
 
     companion object {

@@ -50,6 +50,38 @@ class RelayClient(private val baseUrl: String = RELAY_URL) {
 
     fun aiPageUrl(id: String) = "$baseUrl/ai/$id"
 
+    suspend fun putBlob(shareId: String, auth: String, blobId: String, data: ByteArray) {
+        raw("PUT", "/v1/trips/$shareId/blobs/$blobId", auth, data)
+    }
+
+    suspend fun getBlob(shareId: String, auth: String, blobId: String): ByteArray =
+        raw("GET", "/v1/trips/$shareId/blobs/$blobId", auth, null)
+
+    private suspend fun raw(method: String, path: String, auth: String, body: ByteArray?): ByteArray =
+        withContext(Dispatchers.IO) {
+            val conn = URL(baseUrl + path).openConnection() as HttpURLConnection
+            try {
+                conn.requestMethod = method
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 60_000
+                conn.setRequestProperty("Authorization", "Bearer $auth")
+                if (body != null) {
+                    conn.doOutput = true
+                    conn.setFixedLengthStreamingMode(body.size)
+                    conn.setRequestProperty("Content-Type", "application/octet-stream")
+                    conn.outputStream.use { it.write(body) }
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val text = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    throw RelayException(code, "HTTP $code: ${text.take(200)}")
+                }
+                conn.inputStream.use { it.readBytes() }
+            } finally {
+                conn.disconnect()
+            }
+        }
+
     private suspend fun request(
         method: String, path: String, auth: String?, body: String?,
         contentType: String = "application/json",

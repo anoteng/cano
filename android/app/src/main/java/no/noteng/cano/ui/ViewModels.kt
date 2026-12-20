@@ -131,7 +131,45 @@ class ItemViewModel(private val repo: Repository, itemId: String) : ViewModel() 
 
     fun setStatus(status: ItemStatus) = item.value?.let { viewModelScope.launch { repo.setItemStatus(it.id, status) } }
     fun setNote(note: String) = item.value?.let { viewModelScope.launch { repo.setItemNote(it.id, note) } }
+
+    /** Photos with a file on this phone; shared ones still downloading are counted in [photosPending]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val photos: StateFlow<List<PhotoUi>> = state(
+        repo.item(itemId).flatMapLatest { item ->
+            val tripId = item?.tripId ?: ""
+            combine(repo.photos(itemId), repo.members(tripId), repo.trip(tripId)) { photos, members, trip ->
+                val names = members.associate { it.memberId to it.name }
+                photos.map { p ->
+                    PhotoUi(
+                        photo = p,
+                        file = p.file?.let(repo.photoStore::file),
+                        author = p.author?.let { a -> if (a == trip?.memberId) null else names[a] ?: "?" },
+                        canDelete = repo.canDelete(p, trip),
+                    )
+                }
+            }
+        },
+        emptyList(),
+    )
+    val photoError = MutableStateFlow<String?>(null)
+
+    fun addPhoto(uri: android.net.Uri) = item.value?.let {
+        viewModelScope.launch {
+            photoError.value = null
+            runCatching { repo.addPhoto(it.id, uri) }.onFailure { e -> photoError.value = e.message }
+        }
+    }
+
+    fun deletePhoto(id: String) = viewModelScope.launch { repo.deletePhoto(id) }
 }
+
+/** [author]: display name of another member, null for your own photos. */
+data class PhotoUi(
+    val photo: no.noteng.cano.data.PhotoEntity,
+    val file: java.io.File?,
+    val author: String?,
+    val canDelete: Boolean,
+)
 
 /** [preferredTrip]: the trip that was open when import was started, chosen as target by default. */
 class ImportViewModel(private val repo: Repository, private val preferredTrip: String? = null) : ViewModel() {

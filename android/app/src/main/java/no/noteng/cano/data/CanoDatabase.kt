@@ -10,9 +10,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [
         TripEntity::class, ItemEntity::class, DayPlanEntity::class, DayPlanItemEntity::class,
-        MemberEntity::class, VoteEntity::class, OutboxEntity::class,
+        MemberEntity::class, VoteEntity::class, OutboxEntity::class, PhotoEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class CanoDatabase : RoomDatabase() {
@@ -21,6 +21,7 @@ abstract class CanoDatabase : RoomDatabase() {
     abstract fun dayPlans(): DayPlanDao
     abstract fun sharing(): SharingDao
     abstract fun syncState(): SyncStateDao
+    abstract fun photos(): PhotoDao
 
     companion object {
         /** v2: sharing columns and the members, votes and outbox tables. */
@@ -53,9 +54,24 @@ abstract class CanoDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: photos. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `photos` (`id` TEXT NOT NULL, `tripId` TEXT NOT NULL, " +
+                        "`itemId` TEXT NOT NULL, `author` TEXT, `file` TEXT, `blobId` TEXT, `uploaded` INTEGER NOT NULL, " +
+                        "`width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                        "`deleted` INTEGER NOT NULL, `hlc` INTEGER NOT NULL, PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`tripId`) REFERENCES `trips`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_photos_tripId` ON `photos` (`tripId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_photos_itemId` ON `photos` (`itemId`)")
+            }
+        }
+
         fun create(context: Context): CanoDatabase =
             Room.databaseBuilder(context, CanoDatabase::class.java, "cano.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

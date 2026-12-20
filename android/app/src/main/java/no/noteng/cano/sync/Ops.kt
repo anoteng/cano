@@ -37,6 +37,8 @@ data class OpBody(
     /** hello: display name */
     val name: String? = null,
     val snapshot: Snapshot? = null,
+    /** photo: a member's photo (or its removal), signed by that member. */
+    val photo: SharedPhoto? = null,
 )
 
 @Serializable
@@ -90,6 +92,20 @@ data class SharedPlan(
 data class SharedMember(val memberId: String, val name: String, val hlc: Long)
 
 @Serializable
+data class SharedPhoto(
+    val id: String,
+    val itemId: String,
+    /** Member id of the author; must match the op's signer for member ops. */
+    val author: String,
+    val blobId: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    val createdAt: Long,
+    val deleted: Boolean = false,
+    val hlc: Long,
+)
+
+@Serializable
 data class SharedVote(val itemId: String, val memberId: String, val status: String, val hlc: Long)
 
 @Serializable
@@ -99,4 +115,5 @@ data class Snapshot(
     val plans: List<SharedPlan>,
     val members: List<SharedMember>,
     val votes: List<SharedVote>,
+    val photos: List<SharedPhoto> = emptyList(),
 )

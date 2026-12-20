@@ -157,4 +157,12 @@
     <string name="import_update_counts">Changes: %1$d new or changed places, %2$d to remove, %3$d day plans</string>
     <string name="import_update_note">Only these changes are applied. Your ticks, votes, notes and own plans stay as they are.</string>
     <string name="import_update_needs_trip">These are changes to an existing trip. Choose which one.</string>
+    <!-- Photos -->
+    <string name="photos">Photos</string>
+    <string name="take_photo">Take a photo</string>
+    <string name="add_photos">Add photos</string>
+    <string name="no_photos">No photos yet. On a shared trip, the others see your photos too.</string>
+    <string name="photos_downloading">%1$d more on the way from the others</string>
+    <string name="delete_photo">Delete photo</string>
+    <string name="close">Close</string>
 </resources>

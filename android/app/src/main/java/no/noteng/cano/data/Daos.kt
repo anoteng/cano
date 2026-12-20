@@ -202,3 +202,33 @@ interface SyncStateDao {
     @Query("UPDATE trips SET hlc = :hlc WHERE id = :id")
     suspend fun setTripHlc(id: String, hlc: Long)
 }
+
+@Dao
+interface PhotoDao {
+    @Query("SELECT * FROM photos WHERE itemId = :itemId AND deleted = 0 ORDER BY createdAt")
+    fun observeForItem(itemId: String): Flow<List<PhotoEntity>>
+
+    @Query("SELECT * FROM photos WHERE tripId = :tripId AND deleted = 0 AND file IS NOT NULL ORDER BY createdAt")
+    fun observeForTrip(tripId: String): Flow<List<PhotoEntity>>
+
+    @Query("SELECT * FROM photos WHERE tripId = :tripId")
+    suspend fun allForTrip(tripId: String): List<PhotoEntity>
+
+    @Query("SELECT * FROM photos WHERE id = :id")
+    suspend fun get(id: String): PhotoEntity?
+
+    @Upsert
+    suspend fun upsert(photo: PhotoEntity)
+
+    @Query("SELECT * FROM photos WHERE tripId = :tripId AND blobId IS NOT NULL AND uploaded = 0 AND file IS NOT NULL AND deleted = 0")
+    suspend fun pendingUploads(tripId: String): List<PhotoEntity>
+
+    @Query("SELECT * FROM photos WHERE tripId = :tripId AND blobId IS NOT NULL AND file IS NULL AND deleted = 0 LIMIT :limit")
+    suspend fun pendingDownloads(tripId: String, limit: Int): List<PhotoEntity>
+
+    @Query("UPDATE photos SET uploaded = 1 WHERE id = :id")
+    suspend fun setUploaded(id: String)
+
+    @Query("UPDATE photos SET file = :file WHERE id = :id")
+    suspend fun setFile(id: String, file: String)
+}

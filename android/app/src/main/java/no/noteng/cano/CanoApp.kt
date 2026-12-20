@@ -2,6 +2,10 @@ package no.noteng.cano
 
 import android.app.Application
 import android.content.Context
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import okhttp3.OkHttpClient
+import no.noteng.cano.data.Commons
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -10,14 +14,28 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import no.noteng.cano.data.CanoDatabase
+import no.noteng.cano.data.PhotoStore
 import no.noteng.cano.data.Repository
 import no.noteng.cano.sync.SyncEngine
 import java.util.concurrent.TimeUnit
 
-class CanoApp : Application() {
+class CanoApp : Application(), ImageLoaderFactory {
+    /** Images from Wikimedia Commons need a descriptive User-Agent. */
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .okHttpClient {
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    chain.proceed(chain.request().newBuilder().header("User-Agent", Commons.USER_AGENT).build())
+                }
+                .build()
+        }
+        .crossfade(true)
+        .build()
+
     val database: CanoDatabase by lazy { CanoDatabase.create(this) }
-    val sync: SyncEngine by lazy { SyncEngine(database) }
-    val repository: Repository by lazy { Repository(database, sync) }
+    val photos: PhotoStore by lazy { PhotoStore(this) }
+    val sync: SyncEngine by lazy { SyncEngine(database, photos) }
+    val repository: Repository by lazy { Repository(database, sync, photos) }
 
     override fun onCreate() {
         super.onCreate()

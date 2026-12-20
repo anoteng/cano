@@ -154,3 +154,31 @@ data class OutboxEntity(
     /** JSON of SignedOp; encrypted when sent. */
     val op: String,
 )
+
+/** A photo of an item: taken on this phone, or from another member of a shared trip.
+ *  The file is a downscaled JPEG in filesDir/photos without EXIF (no location). */
+@Entity(
+    tableName = "photos",
+    foreignKeys = [ForeignKey(
+        entity = TripEntity::class, parentColumns = ["id"], childColumns = ["tripId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("tripId"), Index("itemId")],
+)
+data class PhotoEntity(
+    @PrimaryKey val id: String,
+    val tripId: String,
+    val itemId: String,
+    /** Member id of who added it; null while the trip is only on this phone. */
+    val author: String? = null,
+    /** File name in filesDir/photos; null until a shared photo is downloaded. */
+    val file: String? = null,
+    /** Id of the encrypted copy on the relay, for shared trips. */
+    val blobId: String? = null,
+    val uploaded: Boolean = false,
+    val width: Int = 0,
+    val height: Int = 0,
+    val createdAt: Long,
+    val deleted: Boolean = false,
+    val hlc: Long = 0,
+)

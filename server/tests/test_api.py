@@ -123,3 +123,20 @@ def test_ai_page_expires_and_limits(client):
     assert client.get(f"/ai/{page['id']}").status_code == 404
     assert client.post("/v1/ai", content=b"   ").status_code == 400
     assert client.post("/v1/ai", content=b"x" * (client.mod.MAX_AI_BYTES + 1)).status_code == 413
+
+
+def test_blobs(client):
+    tid, r, w = new_trip(client, snapshot=True)
+    blob = os.urandom(1000)
+    url = f"/v1/trips/{tid}/blobs/" + secrets.token_urlsafe(16)
+    assert client.put(url, content=blob, headers={"Authorization": "Bearer nope"}).status_code == 404
+    assert client.put(url, content=blob, headers={"Authorization": f"Bearer {r}"}).status_code == 201
+    assert client.put(url, content=blob, headers={"Authorization": f"Bearer {w}"}).status_code == 200
+    got = client.get(url, headers={"Authorization": f"Bearer {w}"})
+    assert got.status_code == 200 and got.content == blob
+    assert client.get(url).status_code == 404
+    big = f"/v1/trips/{tid}/blobs/" + secrets.token_urlsafe(16)
+    assert client.put(big, content=b"x" * (client.mod.MAX_BLOB_BYTES + 1), headers={"Authorization": f"Bearer {r}"}).status_code == 413
+    client.mod.cleanup(now=int(time.time()) + client.mod.TTL_SECONDS + 10)
+    with client.mod.db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0] == 0

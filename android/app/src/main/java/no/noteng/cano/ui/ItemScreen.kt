@@ -71,6 +71,8 @@ fun ItemScreen(vm: ItemViewModel, onBack: () -> Unit, onItem: (String) -> Unit) 
     val meta by vm.tripMeta.collectAsState()
     val siblings by vm.siblings.collectAsState()
     val votes by vm.votes.collectAsState()
+    val photos by vm.photos.collectAsState()
+    val photoError by vm.photoError.collectAsState()
     val context = LocalContext.current
     val it = item ?: return
     val d = data
@@ -93,6 +95,7 @@ fun ItemScreen(vm: ItemViewModel, onBack: () -> Unit, onItem: (String) -> Unit) 
                 Text(listOfNotNull(categoryLabel(it.category), it.region).joinToString(" · "), style = MaterialTheme.typography.labelLarge)
             }
             d?.subtitle?.let { s -> Text(s, style = MaterialTheme.typography.titleMedium) }
+            d?.images?.let { imgs -> CommonsImages(imgs) }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ItemStatus.entries.filter { s -> s != ItemStatus.NONE }.forEach { s ->
@@ -208,6 +211,7 @@ fun ItemScreen(vm: ItemViewModel, onBack: () -> Unit, onItem: (String) -> Unit) 
                 }
             }
 
+            PhotoSection(photos, photoError, onAdd = { u -> vm.addPhoto(u) }, onDelete = { id -> vm.deletePhoto(id) })
             NoteField(it.userNote ?: "", vm::setNote)
             Spacer(Modifier.height(32.dp))
         }

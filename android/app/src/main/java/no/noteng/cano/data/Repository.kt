@@ -13,7 +13,7 @@ import no.noteng.cano.sync.SyncEngine
 
 data class ImportSummary(val tripId: String, val added: Int, val updated: Int, val removed: Int = 0)
 
-class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
+class Repository(private val db: CanoDatabase, val sync: SyncEngine, val photoStore: PhotoStore) {
     private val json = FormatParser.json
     private fun now() = System.currentTimeMillis()
     private fun uuid() = UUID.randomUUID().toString()
@@ -34,7 +34,35 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine) {
     suspend fun setTripStatus(id: String, status: TripStatus) = db.trips().setStatus(id, status, now())
     suspend fun deleteTrip(id: String) {
         sync.leave(id)
+        db.photos().allForTrip(id).forEach { photoStore.delete(it.file) }
         db.trips().softDelete(id, now())
+    }
+
+    fun photos(itemId: String): Flow<List<PhotoEntity>> = db.photos().observeForItem(itemId)
+
+    /** Adds a photo from the camera or gallery to an item; shared trips send it to the others. */
+    suspend fun addPhoto(itemId: String, uri: android.net.Uri) {
+        val item = db.items().get(itemId) ?: return
+        val stored = photoStore.import(uri)
+        val photo = PhotoEntity(
+            id = uuid(), tripId = item.tripId, itemId = itemId, file = stored.file,
+            width = stored.width, height = stored.height, createdAt = now(),
+        )
+        db.photos().upsert(photo)
+        sync.recordPhoto(photo.id)
+    }
+
+    /** Only your own photos can be removed (on shared trips, the author is the member). */
+    fun canDelete(photo: PhotoEntity, trip: TripEntity?): Boolean =
+        photo.author == null || photo.author == trip?.memberId
+
+    suspend fun deletePhoto(id: String) {
+        val photo = db.photos().get(id) ?: return
+        val trip = db.trips().get(photo.tripId)
+        if (!canDelete(photo, trip)) return
+        photoStore.delete(photo.file)
+        db.photos().upsert(photo.copy(deleted = true, file = null))
+        sync.recordPhoto(id)
     }
     fun members(tripId: String): Flow<List<MemberEntity>> = db.sharing().observeMembers(tripId)
     fun votes(tripId: String): Flow<List<VoteEntity>> = db.sharing().observeVotes(tripId)

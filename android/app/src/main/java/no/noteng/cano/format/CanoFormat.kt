@@ -98,6 +98,8 @@ data class ItemDto(
     val tips: List<FactDto> = emptyList(),
     val reviews: List<ReviewDto> = emptyList(),
     val links: List<LinkDto> = emptyList(),
+    /** Wikimedia Commons files of this place (FORMAT.md, rule on images). */
+    val images: List<ImageDto> = emptyList(),
     val related: List<String> = emptyList(),
     /** Only in exports for an AI: the travellers' own data. Never imported. */
     val user: UserDto? = null,
@@ -155,6 +157,9 @@ data class ReviewDto(
     val count: Int? = null,
     val url: String? = null,
 )
+
+@Serializable
+data class ImageDto(val url: String? = null, val caption: String? = null)
 
 @Serializable
 data class LinkDto(val title: String? = null, val url: String? = null)

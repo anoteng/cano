@@ -32,6 +32,11 @@ format and keep all its information.
    tourist board's front page, a search result or a "top 10" article as a stand-in. If
    you can't find a specific page, leave the link out. The same goes for `source` URLs on
    facts: link the page that states the fact.
+   **Images** follow the same rule and come only from Wikimedia Commons: give the file
+   page (`https://commons.wikimedia.org/wiki/File:...`) of a photo that shows this exact
+   place. Only use files you have actually seen exist; never make up a file name. The app
+   fetches the photo, author and licence from Commons itself. No image is better than a
+   wrong one.
 7. Mark how sure you are with `confidence` on facts and notes: `"certain"` (checked in a
    recent source), `"probable"` (well founded, but check price/time) or `"guess"`.
    Cite a source URL when you have one.
@@ -126,6 +131,7 @@ changes**, not the whole trip:
 | `tips` | array | `{ "text", "confidence" }` |
 | `reviews` | array | `{ "source": "Komoot", "rating": 4.9, "scale": 5, "count": 197, "url": "..." }` |
 | `links` | array | `{ "title", "url" }`: pages about this exact item only (see rule 6), official site first |
+| `images` | array | `{ "url", "caption" }`: Wikimedia Commons file pages of this exact place (see rule 6), at most 3 |
 | `related` | array of item id | Good to combine with |
 
 **when**: `{ "days": ["fri", "sat", "sun"], "hours": "09:00–14:00", "closed": ["YYYY-MM-DD"],
@@ -226,4 +232,5 @@ Suggested combinations for one day, in visiting order.
 - Every id referenced in `related`, `alternative` and `day_plans` exists in `items`.
 - Coordinates are the exact navigation point, and `precision` says how sure you are.
 - Every link and source points to a page about that specific place or event.
+- Every image is an existing Wikimedia Commons file page showing that place.
 - Every criterion has an assessment on every item.

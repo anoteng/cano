@@ -152,7 +152,9 @@
     <string name="ai_link_message">Read %1$s. It has instructions and our current trip from the Cano Travel app. Follow the instructions and answer with only the changes.</string>
     <string name="ask_ai_refresh_link">Update with latest changes</string>
     <string name="ask_ai_withdraw">Withdraw link</string>
-    <string name="ask_ai_answer_explain">When the AI has answered, copy its whole answer and import it here.</string>
+    <string name="ask_ai_answer_explain">When the AI has answered, share its answer to Cano (Share, then Cano), or copy the whole answer and import it here.</string>
+    <string name="ask_ai_open_in">Open in %1$s</string>
+    <string name="ask_ai_sent">Sent to %1$s. It is also copied, in case the chat is empty: then paste it.</string>
     <string name="ask_ai_import_answer">Import the answer</string>
     <string name="import_update_counts">Changes: %1$d new or changed places, %2$d to remove, %3$d day plans</string>
     <string name="import_update_note">Only these changes are applied. Your ticks, votes, notes and own plans stay as they are.</string>

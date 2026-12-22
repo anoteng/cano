@@ -80,14 +80,17 @@ class AskAiViewModel(
         }
     }
 
-    fun copyDocument(context: Context) = viewModelScope.launch {
+    /** Copies the whole document; with [app], also opens that AI app with it (the copy is a
+     *  fallback in case the app shortens long shared text). */
+    fun copyDocument(context: Context, app: AiApp? = null) = viewModelScope.launch {
         error.value = null
         val text = runCatching { document() }.getOrElse { error.value = it.message; return@launch }
         val ask = message(context, null)
         val full = if (ask.isNotEmpty()) "$ask\n\n$text" else text
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("Cano trip for AI", full))
-        Toast.makeText(context, R.string.ai_copied, Toast.LENGTH_LONG).show()
+        if (app == null) Toast.makeText(context, R.string.ai_copied, Toast.LENGTH_LONG).show()
+        else sendToApp(context, app, full)
     }
 
     fun createLink() = viewModelScope.launch {
@@ -122,6 +125,47 @@ class AskAiViewModel(
     }
 }
 
+/** AI chat apps Cano can hand a request to. The answer comes back when the user shares it to Cano. */
+enum class AiApp(val packageName: String, val label: String) {
+    CLAUDE("com.anthropic.claude", "Claude"),
+    CHATGPT("com.openai.chatgpt", "ChatGPT");
+
+    companion object {
+        fun installed(context: Context): List<AiApp> = entries.filter { app ->
+            runCatching { context.packageManager.getPackageInfo(app.packageName, 0) }.isSuccess
+        }
+    }
+}
+
+fun sendToApp(context: Context, app: AiApp, text: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+        .setPackage(app.packageName)
+    // Also on the clipboard, in case the app does not fill in shared text.
+    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+        .setPrimaryClip(ClipData.newPlainText("Cano for AI", text))
+    try {
+        context.startActivity(intent)
+        Toast.makeText(context, context.getString(R.string.ask_ai_sent, app.label), Toast.LENGTH_LONG).show()
+    } catch (e: android.content.ActivityNotFoundException) {
+        shareText(context, text)
+    }
+}
+
+@Composable
+private fun AppButtons(apps: List<AiApp>, onClick: (AiApp) -> Unit) {
+    if (apps.isEmpty()) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        apps.forEach { app ->
+            FilledTonalButton(onClick = { onClick(app) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.ask_ai_open_in, app.label))
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AskAiScreen(vm: AskAiViewModel, onBack: () -> Unit, onImport: () -> Unit) {
@@ -132,6 +176,7 @@ fun AskAiScreen(vm: AskAiViewModel, onBack: () -> Unit, onImport: () -> Unit) {
     val link by vm.link.collectAsState()
     val busy by vm.busy.collectAsState()
     val error by vm.error.collectAsState()
+    val apps = remember { AiApp.installed(context) }
 
     Scaffold(
         topBar = {
@@ -165,6 +210,7 @@ fun AskAiScreen(vm: AskAiViewModel, onBack: () -> Unit, onImport: () -> Unit) {
                 Icon(Icons.Outlined.ContentCopy, null); Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.ask_ai_copy))
             }
+            AppButtons(apps) { vm.copyDocument(context, it) }
 
             HorizontalDivider()
             Text(stringResource(R.string.ask_ai_link_heading), style = MaterialTheme.typography.titleSmall)
@@ -196,6 +242,7 @@ fun AskAiScreen(vm: AskAiViewModel, onBack: () -> Unit, onImport: () -> Unit) {
                                 Text(stringResource(R.string.send_link))
                             }
                         }
+                        AppButtons(apps) { sendToApp(context, it, vm.message(context, l.url)) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = vm::createLink, enabled = !busy) { Text(stringResource(R.string.ask_ai_refresh_link)) }
                             TextButton(onClick = vm::withdraw, enabled = !busy) { Text(stringResource(R.string.ask_ai_withdraw)) }

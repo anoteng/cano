@@ -159,7 +159,7 @@ private fun AppButtons(apps: List<AiApp>, onClick: (AiApp) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         apps.forEach { app ->
             FilledTonalButton(onClick = { onClick(app) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                Icon(Icons.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.ask_ai_open_in, app.label))
             }
         }

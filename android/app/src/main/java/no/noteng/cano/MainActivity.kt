@@ -58,10 +58,27 @@ class MainActivity : ComponentActivity() {
                             onImport = { nav.navigate("import?trip=$id") },
                             onShare = { nav.navigate("share/$id") },
                             onAskAi = { nav.navigate("ai/$id") },
+                            onTransport = { nav.navigate("transport/$id") },
                         )
                     }
-                    composable("ai/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                    composable("transport/{id}", listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                         val id = entry.arguments!!.getString("id")!!
+                        val ask = getString(R.string.transport_ai_request)
+                        TransportScreen(
+                            vm = viewModel { TransportViewModel(repo, app.reminders, id) },
+                            onBack = { nav.popBackStack() },
+                            onAskAi = { nav.navigate("ai/$id?ask=${android.net.Uri.encode(ask)}") },
+                        )
+                    }
+                    composable(
+                        "ai/{id}?ask={ask}",
+                        listOf(
+                            navArgument("id") { type = NavType.StringType },
+                            navArgument("ask") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        ),
+                    ) { entry ->
+                        val id = entry.arguments!!.getString("id")!!
+                        val ask = entry.arguments?.getString("ask").orEmpty()
                         AskAiScreen(
                             vm = viewModel {
                                 AskAiViewModel(
@@ -69,6 +86,7 @@ class MainActivity : ComponentActivity() {
                                     getSharedPreferences("cano", MODE_PRIVATE),
                                     formatInstructions(applicationContext),
                                     id,
+                                    ask,
                                 )
                             },
                             onBack = { nav.popBackStack() },
@@ -111,6 +129,7 @@ class MainActivity : ComponentActivity() {
                             vm = vm,
                             onBack = { nav.popBackStack() },
                             onDone = { tripId ->
+                                app.reminders.rescheduleAsync()
                                 nav.navigate("trip/$tripId") { popUpTo("trips") }
                             },
                         )

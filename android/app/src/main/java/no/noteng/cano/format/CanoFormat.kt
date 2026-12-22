@@ -20,6 +20,8 @@ data class CanoDocument(
     /** Update mode: ids of items and day plans to remove. */
     val remove: List<String> = emptyList(),
     @SerialName("remove_day_plans") val removeDayPlans: List<String> = emptyList(),
+    /** Flights and the transport around them (FORMAT.md, "transport"). */
+    val transport: TransportDto? = null,
 ) {
     val isUpdate: Boolean get() = mode.equals(MODE_UPDATE, ignoreCase = true)
 }
@@ -41,6 +43,59 @@ data class TripDto(
     val criteria: List<CriterionDto> = emptyList(),
     val notes: List<NoteDto> = emptyList(),
     val sources: List<SourceDto> = emptyList(),
+    /** Stored with the trip; in documents it is the top-level `transport`. */
+    val transport: TransportDto? = null,
+)
+
+@Serializable
+data class TransportDto(
+    /** Where the travellers live or end up, for "home by". */
+    val home: String? = null,
+    val legs: List<LegDto> = emptyList(),
+)
+
+/** One journey: a flight, train or ferry, with the way to it and the ways on from it. */
+@Serializable
+data class LegDto(
+    val id: String? = null,
+    /** "outbound", "return" or "other". */
+    val direction: String? = null,
+    /** "flight", "train", "bus", "ferry", "car" or "other". */
+    val mode: String? = null,
+    val carrier: String? = null,
+    val number: String? = null,
+    val from: StopDto? = null,
+    val to: StopDto? = null,
+    /** ISO 8601 local time with offset: "2027-02-10T07:15+01:00". */
+    val departs: String? = null,
+    val boarding: String? = null,
+    val arrives: String? = null,
+    /** Be at the departure point this many minutes before departure (ideal and at the latest). */
+    @SerialName("arrive_early_minutes") val arriveEarlyMinutes: Int? = null,
+    @SerialName("minimum_minutes") val minimumMinutes: Int? = null,
+    /** From arrival until ready to go on (passport, baggage). */
+    @SerialName("exit_minutes") val exitMinutes: Int? = null,
+    @SerialName("get_there") val getThere: ConnectionDto? = null,
+    val onward: List<ConnectionDto> = emptyList(),
+    val note: String? = null,
+)
+
+@Serializable
+data class StopDto(val name: String? = null, val code: String? = null, val lat: Double? = null, val lon: Double? = null)
+
+@Serializable
+data class ConnectionDto(
+    /** "car", "taxi", "train", "bus", "shuttle", "walk" or "other". */
+    val by: String? = null,
+    val description: String? = null,
+    val from: String? = null,
+    val to: String? = null,
+    val minutes: Int? = null,
+    /** The last departure that day, ISO 8601 with offset. */
+    @SerialName("last_departure") val lastDeparture: String? = null,
+    val cost: String? = null,
+    val url: String? = null,
+    val confidence: String? = null,
 )
 
 @Serializable

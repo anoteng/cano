@@ -2,6 +2,7 @@ package no.noteng.cano.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import no.noteng.cano.format.CanoDocument
 import no.noteng.cano.format.FormatParser
 import no.noteng.cano.format.ItemDto
@@ -81,6 +82,10 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine, val photoSt
     fun tripMeta(trip: TripEntity): TripDto? =
         trip.metaJson?.let { runCatching { json.decodeFromString(TripDto.serializer(), it) }.getOrNull() }
 
+    /** Trips with their transport, for scheduling reminders. */
+    suspend fun tripsWithTransport(): List<Pair<TripEntity, no.noteng.cano.format.TransportDto>> =
+        db.trips().observeAll().first().mapNotNull { t -> tripMeta(t)?.transport?.takeIf { it.legs.isNotEmpty() }?.let { t to it } }
+
     fun itemData(item: ItemEntity): ItemDto? =
         runCatching { json.decodeFromString(ItemDto.serializer(), item.dataJson) }.getOrNull()
 
@@ -92,7 +97,7 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine, val photoSt
         }
         if (doc.isUpdate && intoTripId == null) throw IllegalArgumentException("These are changes to an existing trip: choose which one.")
         val (summary, itemIds, planIds) = importLocal(doc, intoTripId)
-        sync.recordContent(summary.tripId, itemIds, planIds, tripChanged = !doc.isUpdate || doc.trip != TripDto())
+        sync.recordContent(summary.tripId, itemIds, planIds, tripChanged = !doc.isUpdate || doc.trip != TripDto() || doc.transport != null)
         return summary
     }
 
@@ -100,7 +105,10 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine, val photoSt
         val t = now()
         val existing = intoTripId?.let { db.trips().get(it) }
         // An update without a trip block keeps the trip as it is.
-        val dto = if (doc.isUpdate && doc.trip == TripDto()) existing?.let { tripMeta(it) } ?: doc.trip else doc.trip
+        val old = existing?.let { tripMeta(it) }
+        val base = if (doc.isUpdate && doc.trip == TripDto()) old ?: doc.trip else doc.trip
+        // Transport is replaced only when the document has it.
+        val dto = base.copy(transport = doc.transport ?: old?.transport)
         val metaJson = json.encodeToString(TripDto.serializer(), dto)
         val tripId = existing?.id ?: uuid()
         val kind = if (dto.kind == "local") TripKind.LOCAL else TripKind.HOLIDAY
@@ -236,7 +244,9 @@ class Repository(private val db: CanoDatabase, val sync: SyncEngine, val photoSt
         return CanoDocument(
             format = no.noteng.cano.format.FORMAT_ID,
             generated = no.noteng.cano.format.Generated(by = "Cano Travel (export)", date = java.time.LocalDate.now().toString()),
+            transport = meta.transport,
             trip = meta.copy(
+                transport = null,
                 title = trip.title, destination = trip.destination ?: meta.destination,
                 summary = trip.summary ?: meta.summary,
                 dates = if (trip.startDate != null || trip.endDate != null)

@@ -82,7 +82,8 @@ changes**, not the whole trip:
   "generated": { "by": "<model name>", "date": "YYYY-MM-DD" },
   "trip": { ... },
   "items": [ { ... }, ... ],
-  "day_plans": [ { ... }, ... ]
+  "day_plans": [ { ... }, ... ],
+  "transport": { ... }
 }
 ```
 
@@ -151,6 +152,66 @@ Suggested combinations for one day, in visiting order.
 | `drive` | string | "about 45–60 min from the base" |
 | `walking` | string | "1–2 km in total" |
 | `note` | string | Markdown |
+
+### transport (optional)
+
+Flights, trains and ferries to and from the destination, with the way to the departure
+point and the ways on after arrival. The app works out when to leave, reminds the
+travellers, and warns them when they land after the last train or get home in the
+middle of the night. If the user gives you screenshots of bookings, read the times from
+them; never guess a time.
+
+```json
+"transport": {
+  "home": "Ås, Norway",
+  "legs": [
+    {
+      "id": "out",
+      "direction": "outbound",
+      "mode": "flight",
+      "carrier": "Norwegian",
+      "number": "DY1802",
+      "from": { "name": "Oslo Gardermoen", "code": "OSL" },
+      "to": { "name": "Madeira", "code": "FNC" },
+      "departs": "2027-02-10T07:15+01:00",
+      "boarding": "2027-02-10T06:35+01:00",
+      "arrives": "2027-02-10T11:05+00:00",
+      "arrive_early_minutes": 120,
+      "minimum_minutes": 90,
+      "get_there": { "by": "car", "description": "Drive from home, park at P10", "minutes": 50 },
+      "onward": [
+        { "by": "bus", "description": "Aerobus to Funchal centre", "minutes": 35,
+          "last_departure": "2027-02-10T21:30+00:00", "cost": "€5 p.p.", "url": "...", "confidence": "probable" }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `home` | string | Where the travellers live, or go after the trip |
+| `legs[].id` | string | slug |
+| `legs[].direction` | `"outbound"` \| `"return"` \| `"other"` | `other` for trips during the holiday |
+| `legs[].mode` | `"flight"` \| `"train"` \| `"bus"` \| `"ferry"` \| `"car"` \| `"other"` | |
+| `legs[].carrier`, `number` | string | "Norwegian", "DY1802" |
+| `legs[].from`, `to` | `{ "name", "code", "lat", "lon" }` | `code` = IATA code for airports |
+| `legs[].departs`, `boarding`, `arrives` | string | **Local time with UTC offset**, ISO 8601: `"2027-02-10T07:15+01:00"`. Mind summer time |
+| `legs[].arrive_early_minutes` | integer | How long before departure they want to be there. Ask; defaults: flight 120, ferry 45, train 15 |
+| `legs[].minimum_minutes` | integer | The latest they can be there (worst case). Defaults: flight 90, ferry 20, train 5 |
+| `legs[].exit_minutes` | integer | From arrival until out with luggage. Default flight 30 |
+| `legs[].get_there` | connection | From where they stay (or home) to the departure point |
+| `legs[].onward` | array of connection | Ways on from the arrival point, best first: train, bus, taxi, car |
+| `legs[].note` | string | Markdown: check-in, baggage, where the car is parked |
+
+**connection**: `{ "by": "car" | "taxi" | "train" | "bus" | "shuttle" | "walk" | "other",
+"description", "from", "to", "minutes", "last_departure", "cost", "url", "confidence" }`.
+`minutes` is door to door. `last_departure` is the last departure that day from the
+arrival point, as local time with offset; look it up in the timetable and link it in
+`url`. For a return trip, include the whole way home (train to the station, taxi to the
+car, the drive) in one connection, or list the alternatives.
+
+In update mode, send `transport` in full when it changes; leave it out otherwise.
 
 ## Example
 
@@ -234,3 +295,4 @@ Suggested combinations for one day, in visiting order.
 - Every link and source points to a page about that specific place or event.
 - Every image is an existing Wikimedia Commons file page showing that place.
 - Every criterion has an assessment on every item.
+- Transport times are local times with a UTC offset, read from the bookings, never guessed.

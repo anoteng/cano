@@ -42,10 +42,11 @@ class AskAiViewModel(
     private val prefs: SharedPreferences,
     private val instructions: String,
     val tripId: String,
+    initialRequest: String = "",
     private val relay: RelayClient = RelayClient(),
 ) : ViewModel() {
     val trip: StateFlow<TripEntity?> = repo.trip(tripId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    val request = MutableStateFlow("")
+    val request = MutableStateFlow(initialRequest)
     val includeNotes = MutableStateFlow(false)
     val link = MutableStateFlow(loadLink())
     val busy = MutableStateFlow(false)

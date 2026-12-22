@@ -43,9 +43,17 @@ object FormatParser {
         if (doc.format != null && doc.format != FORMAT_ID) {
             warnings += "Unknown format \"${doc.format}\", reading it as $FORMAT_ID."
         }
+        // Transport may also come inside the trip block; it is kept at the top level.
+        val parsed = if (doc.transport == null && doc.trip.transport != null)
+            doc.copy(transport = doc.trip.transport, trip = doc.trip.copy(transport = null))
+        else doc.copy(trip = doc.trip.copy(transport = null))
+        return check(parsed, warnings)
+    }
+
+    private fun check(doc: CanoDocument, warnings: MutableList<String>): ParseResult {
         val update = doc.isUpdate
         if (doc.items.isEmpty() && !(update && (doc.remove.isNotEmpty() || doc.removeDayPlans.isNotEmpty() ||
-                doc.dayPlans.isNotEmpty() || doc.trip != TripDto()))
+                doc.dayPlans.isNotEmpty() || doc.trip != TripDto() || doc.transport != null))
         ) return ParseResult.Error("The document contains no items.")
 
         val seen = mutableSetOf<String>()

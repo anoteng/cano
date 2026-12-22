@@ -114,4 +114,24 @@ class FormatParserTest {
         assertEquals(doc.items.map { it.id }, back.document.items.map { it.id })
         assertNull(back.document.items.first().user)
     }
+
+    @Test
+    fun updateWithOnlyTransportParses() {
+        val r = FormatParser.parse(
+            """{ "format": "cano/1", "mode": "update",
+                 "transport": { "legs": [ { "id": "out", "mode": "flight", "departs": "2027-02-10T07:15+01:00" } ] } }"""
+        )
+        assertTrue(r is ParseResult.Ok)
+        assertEquals("out", (r as ParseResult.Ok).document.transport?.legs?.single()?.id)
+    }
+
+    @Test
+    fun transportInsideTripMovesToTopLevel() {
+        val r = FormatParser.parse(
+            """{ "format": "cano/1", "mode": "update",
+                 "trip": { "transport": { "legs": [ { "id": "back" } ] } } }"""
+        ) as ParseResult.Ok
+        assertEquals("back", r.document.transport?.legs?.single()?.id)
+        assertNull(r.document.trip.transport)
+    }
 }

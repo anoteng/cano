@@ -165,4 +165,36 @@
     <string name="photos_downloading">%1$d more on the way from the others</string>
     <string name="delete_photo">Delete photo</string>
     <string name="close">Close</string>
+
+    <!-- Transport -->
+    <string name="transport_title">Travel</string>
+    <string name="transport_empty">No flights or transport yet. Let an AI add them: give it screenshots of your bookings, and it finds out how long it takes to get to the airport and whether there is still a train or bus when you land.</string>
+    <string name="transport_add">Add with an AI</string>
+    <string name="transport_update">Change with an AI</string>
+    <string name="transport_ai_request">Add our flights and the transport around them (FORMAT.md, \"transport\"). I am attaching screenshots of the bookings. Find out how long it takes to get to the departure airport, and how we get on from the arrival airports, including the last train or bus that day. Ask me where we leave from, where we are going after the trip and how early we want to be at the airport, if you do not know.</string>
+    <string name="transport_remind">Remind me when to leave</string>
+    <string name="transport_remind_explain">A notification an hour before and when it is time to go, on this phone.</string>
+    <string name="transport_times_local">Times are local times at each place.</string>
+    <string name="transport_outbound">Outbound</string>
+    <string name="transport_return">Return</string>
+    <string name="transport_leave_by">Leave by %1$s</string>
+    <string name="transport_at_latest">(at the latest %1$s)</string>
+    <string name="transport_be_there">At %1$s by %2$s</string>
+    <string name="transport_minutes">%1$d min</string>
+    <string name="transport_boarding">Boarding %1$s</string>
+    <string name="transport_departs">Departs %1$s</string>
+    <string name="transport_arrives">Arrives %1$s</string>
+    <string name="transport_onward">Going on</string>
+    <string name="transport_last_ok">Last one %1$s, %2$d min to spare</string>
+    <string name="transport_last_missed">Last one leaves %1$s, before you are out</string>
+    <string name="transport_ends_at">There at about %1$s</string>
+    <string name="transport_timetable">Timetable</string>
+    <string name="transport_warn_missed">You arrive after the last connection. Plan a taxi or a hotel, or choose another flight.</string>
+    <string name="transport_warn_tight">The connection is tight.</string>
+    <string name="transport_warn_late">You will be home late at night.</string>
+    <string name="remind_channel">Departures</string>
+    <string name="remind_soon_title">%1$s: leave in an hour</string>
+    <string name="remind_now_title">%1$s: time to leave</string>
+    <string name="remind_leave_text">Leave by %1$s for %2$s (%3$s).</string>
+    <string name="remind_be_there_text">Be at %1$s by %2$s (%3$s).</string>
 </resources>

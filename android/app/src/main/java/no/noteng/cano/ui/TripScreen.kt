@@ -32,6 +32,7 @@ fun TripScreen(
     onImport: () -> Unit,
     onShare: () -> Unit,
     onAskAi: () -> Unit,
+    onTransport: () -> Unit,
 ) {
     val trip by vm.trip.collectAsState()
     val meta by vm.meta.collectAsState()
@@ -58,6 +59,13 @@ fun TripScreen(
                 actions = {
                     if (role != no.noteng.cano.sync.ShareRole.READ) {
                         IconButton(onClick = onImport) { Icon(Icons.Outlined.FileDownload, stringResource(R.string.import_action)) }
+                    }
+                    val warn = meta?.transport?.let { t -> no.noteng.cano.data.Transport.plans(t).any { it.warnings.isNotEmpty() } } == true
+                    IconButton(onClick = onTransport) {
+                        Icon(
+                            Icons.Outlined.Flight, stringResource(R.string.transport_title),
+                            tint = if (warn) MaterialTheme.colorScheme.error else LocalContentColor.current,
+                        )
                     }
                     IconButton(onClick = onAskAi) { Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.ask_ai_title)) }
                     IconButton(onClick = onShare) {

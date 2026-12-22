@@ -36,6 +36,7 @@ class CanoApp : Application(), ImageLoaderFactory {
     val photos: PhotoStore by lazy { PhotoStore(this) }
     val sync: SyncEngine by lazy { SyncEngine(database, photos) }
     val repository: Repository by lazy { Repository(database, sync, photos) }
+    val reminders: Reminders by lazy { Reminders(this, repository) }
 
     override fun onCreate() {
         super.onCreate()
@@ -44,13 +45,17 @@ class CanoApp : Application(), ImageLoaderFactory {
             .build()
         WorkManager.getInstance(this)
             .enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP, request)
+        reminders.rescheduleAsync()
     }
 }
 
 /** Background sync of shared trips; does nothing when no trip is shared. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        (applicationContext as CanoApp).sync.syncAll()
+        val app = applicationContext as CanoApp
+        app.sync.syncAll()
+        // Someone else on a shared trip may have changed the flights.
+        app.reminders.reschedule()
         return Result.success()
     }
 }

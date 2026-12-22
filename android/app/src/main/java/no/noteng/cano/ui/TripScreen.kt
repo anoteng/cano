@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -106,8 +107,19 @@ fun filteredItems(vm: TripViewModel): List<ItemEntity>? {
     val status by vm.statusFilter.collectAsState()
     val category by vm.categoryFilter.collectAsState()
     return items
-        ?.filter { status == null || it.status == status }
+        // Without a status filter, done and not-interested places are in the archive.
+        ?.filter { if (status == null) !it.status.archived else it.status == status }
         ?.filter { category == null || it.category == category }
+}
+
+/** Archived places (done, not interested) under the category filter; empty while a status filter is on. */
+@Composable
+fun archivedItems(vm: TripViewModel): List<ItemEntity> {
+    val items by vm.items.collectAsState()
+    val status by vm.statusFilter.collectAsState()
+    val category by vm.categoryFilter.collectAsState()
+    if (status != null) return emptyList()
+    return items.orEmpty().filter { it.status.archived && (category == null || it.category == category) }
 }
 
 /** Where distances are measured from: the user's position if "near me" is on, else the base. */
@@ -151,7 +163,7 @@ fun FilterBar(vm: TripViewModel, base: PlaceDto?, showSort: Boolean) {
             )
         }
         FilterChip(status == null, { vm.statusFilter.value = null }, label = { Text(stringResource(R.string.filter_all)) })
-        listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.NONE, ItemStatus.DONE, ItemStatus.NO).forEach { s ->
+        listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.NONE, ItemStatus.AGAIN, ItemStatus.DONE, ItemStatus.NO).forEach { s ->
             FilterChip(
                 status == s,
                 { vm.statusFilter.value = if (status == s) null else s },
@@ -181,8 +193,13 @@ private fun ItemList(vm: TripViewModel, base: PlaceDto?, onItem: (String) -> Uni
     val sort by vm.sortMode.collectAsState()
     val me by vm.myLocation.collectAsState()
     val from = origin(sort, me, base)
-    val sorted = if (sort != SortMode.RANK && from != null) shown.sortedBy { distanceFrom(from, it) ?: Double.MAX_VALUE } else shown
+    fun order(list: List<ItemEntity>) =
+        if (sort != SortMode.RANK && from != null) list.sortedBy { distanceFrom(from, it) ?: Double.MAX_VALUE } else list
+    // Places done before (and worth again) go below the ones still to do.
+    val sorted = order(shown).sortedBy { it.status == ItemStatus.AGAIN }
+    val archived = order(archivedItems(vm))
     val votes by vm.votes.collectAsState()
+    var showArchive by rememberSaveable { mutableStateOf(false) }
 
     Column {
         FilterBar(vm, base, showSort = true)
@@ -190,6 +207,22 @@ private fun ItemList(vm: TripViewModel, base: PlaceDto?, onItem: (String) -> Uni
             items(sorted, key = { it.id }) { item ->
                 ItemRow(item, distanceFrom(from, item), votes[item.id].orEmpty(), onClick = { onItem(item.id) }, onStatus = { vm.setItemStatus(item.id, it) })
                 HorizontalDivider()
+            }
+            if (archived.isNotEmpty()) {
+                item(key = "archive") {
+                    ListItem(
+                        modifier = Modifier.clickable { showArchive = !showArchive },
+                        leadingContent = { Icon(Icons.Outlined.Inventory2, null) },
+                        headlineContent = { Text(stringResource(R.string.item_archive, archived.size)) },
+                        supportingContent = { Text(stringResource(R.string.item_archive_explain)) },
+                        trailingContent = { Icon(if (showArchive) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null) },
+                    )
+                    HorizontalDivider()
+                }
+                if (showArchive) items(archived, key = { it.id }) { item ->
+                    ItemRow(item, distanceFrom(from, item), votes[item.id].orEmpty(), onClick = { onItem(item.id) }, onStatus = { vm.setItemStatus(item.id, it) })
+                    HorizontalDivider()
+                }
             }
         }
     }
@@ -203,8 +236,10 @@ private fun ItemRow(
     onClick: () -> Unit,
     onStatus: (ItemStatus) -> Unit,
 ) {
+    val done = item.status == ItemStatus.AGAIN || item.status.archived
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        // Done and dismissed places are dimmed, so what is left to do stands out.
+        modifier = Modifier.clickable(onClick = onClick).alpha(if (done) 0.55f else 1f),
         leadingContent = { Icon(categoryIcon(item.category), null, tint = MaterialTheme.colorScheme.primary) },
         headlineContent = {
             Text(
@@ -236,7 +271,7 @@ fun StatusButton(status: ItemStatus, onStatus: (ItemStatus) -> Unit) {
                 statusIcon(status), statusLabel(status),
                 tint = when (status) {
                     ItemStatus.WANT -> MaterialTheme.colorScheme.secondary
-                    ItemStatus.DONE -> MaterialTheme.colorScheme.primary
+                    ItemStatus.DONE, ItemStatus.AGAIN -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
@@ -335,7 +370,7 @@ fun SectionTitle(text: String) {
 /** "Want: Anna, Ben · Maybe: Chris" */
 @Composable
 fun VoteLine(votes: List<Pair<String, ItemStatus>>) {
-    val text = listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.DONE, ItemStatus.NO).mapNotNull { s ->
+    val text = listOf(ItemStatus.WANT, ItemStatus.MAYBE, ItemStatus.AGAIN, ItemStatus.DONE, ItemStatus.NO).mapNotNull { s ->
         votes.filter { it.second == s }.takeIf { it.isNotEmpty() }?.let { v -> statusLabel(s) + ": " + v.joinToString(", ") { it.first } }
     }.joinToString(" · ")
     Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)

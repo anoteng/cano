@@ -60,7 +60,10 @@
     <string name="status_want">Want</string>
     <string name="status_maybe">Maybe</string>
     <string name="status_no">Not interested</string>
-    <string name="status_done">Done</string>
+    <string name="status_done">Done, not again</string>
+    <string name="status_again">Done, want again</string>
+    <string name="item_archive">Archive (%1$d)</string>
+    <string name="item_archive_explain">Done and not interested. Change the mark to bring a place back.</string>
 
     <!-- Confidence -->
     <string name="conf_certain">Checked</string>

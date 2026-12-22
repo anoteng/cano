@@ -12,7 +12,12 @@ import androidx.room.PrimaryKey
 
 enum class TripStatus { PLANNING, ACTIVE, ARCHIVED }
 enum class TripKind { HOLIDAY, LOCAL }
-enum class ItemStatus { NONE, WANT, MAYBE, NO, DONE }
+/** AGAIN = done and worth doing again: stays in the list. DONE and NO go to the archive. */
+enum class ItemStatus {
+    NONE, WANT, MAYBE, AGAIN, DONE, NO;
+
+    val archived: Boolean get() = this == DONE || this == NO
+}
 
 @Entity(tableName = "trips")
 data class TripEntity(

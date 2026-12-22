@@ -75,7 +75,7 @@ interface ItemDao {
 
     @Query(
         "SELECT tripId, COUNT(*) AS total, " +
-            "SUM(CASE WHEN status = 'DONE' THEN 1 ELSE 0 END) AS done, " +
+            "SUM(CASE WHEN status IN ('DONE', 'AGAIN') THEN 1 ELSE 0 END) AS done, " +
             "SUM(CASE WHEN status = 'WANT' THEN 1 ELSE 0 END) AS want " +
             "FROM items WHERE deleted = 0 GROUP BY tripId"
     )

@@ -63,6 +63,7 @@ fun statusLabel(status: ItemStatus): String = stringResource(
         ItemStatus.MAYBE -> R.string.status_maybe
         ItemStatus.NO -> R.string.status_no
         ItemStatus.DONE -> R.string.status_done
+        ItemStatus.AGAIN -> R.string.status_again
     }
 )
 
@@ -72,6 +73,7 @@ fun statusIcon(status: ItemStatus): ImageVector = when (status) {
     ItemStatus.MAYBE -> Icons.Outlined.HelpOutline
     ItemStatus.NO -> Icons.Outlined.Block
     ItemStatus.DONE -> Icons.Outlined.CheckCircle
+    ItemStatus.AGAIN -> Icons.Outlined.Replay
 }
 
 @Composable

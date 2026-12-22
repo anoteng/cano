@@ -53,6 +53,7 @@ private fun statusColor(s: ItemStatus): Int = when (s) {
     ItemStatus.WANT -> Color.parseColor("#E0762F")
     ItemStatus.MAYBE -> Color.parseColor("#D9B23A")
     ItemStatus.DONE -> Color.parseColor("#2E8B57")
+    ItemStatus.AGAIN -> Color.parseColor("#2E8B57")
     ItemStatus.NO -> Color.parseColor("#9E9E9E")
     ItemStatus.NONE -> Color.parseColor("#0F6E74")
 }
